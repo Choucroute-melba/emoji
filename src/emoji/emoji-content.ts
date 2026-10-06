@@ -2,7 +2,7 @@ import {Emoji} from "emojibase"
 import browser from "webextension-polyfill";
 import {Message, ReadDataMessage} from "../background/messsaging";
 import {SearchOption} from "./types";
-import * as EmojiUtils from "./emoji"
+import * as EmojiUtils from "../background/emoji"
 import {Locale} from "@src/background/types";
 
 

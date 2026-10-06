@@ -12,7 +12,7 @@ import {
     getMostUsedEmoji,
     loadEmojiDataset,
     searchEmoji, setActionIcon
-} from "@src/emoji/emoji";
+} from "@src/background/emoji";
 import {Emoji} from "emojibase";
 
 export function listener(message: any, sender: MessageSender, dm: DataManager): Promise<unknown> {

@@ -5,7 +5,7 @@ import DataManager from "./background/dataManager";
 import MessageSender = Runtime.MessageSender;
 import {
     getEmojiImageUrl, getEmojiOfTheDay, setActionIcon
-} from "./emoji/emoji";
+} from "./background/emoji";
 import {handleActivatedTab, handleExtensionInstalled, handleTabUpdated} from "@src/background/contentScriptLoader";
 
 console.log("background.ts");

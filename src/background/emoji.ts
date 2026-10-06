@@ -4,8 +4,8 @@
 import Fuse, {FuseIndex} from "fuse.js";
 import {Emoji, fetchEmojis, fetchFromCDN, Locale, MessagesDataset} from "emojibase"
 import browser from "webextension-polyfill";
-import {EmojiImages, LOCALES, SearchOption} from "./types";
-import DataManager from "../background/dataManager";
+import {EmojiImages, LOCALES, SearchOption} from "../emoji/types";
+import DataManager from "./dataManager";
 
 
 type FuseEmoji = {
