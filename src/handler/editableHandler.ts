@@ -48,6 +48,8 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
         if(this.status === HandlerStatus.ACTIVE) {
             this.es.mode = this.esMode
             this.es.geometry = this.getSelectorGeometry()
+            if(this.searchResults.length === 0)
+                this.es.display = false
         }
     }
 
