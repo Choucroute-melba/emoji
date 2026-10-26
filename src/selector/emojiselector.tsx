@@ -17,7 +17,7 @@ import EmojiCardCss from "./Components/EmojiCard.css?inline"
 const emojiCardSheet = new CSSStyleSheet();
 emojiCardSheet.replaceSync(EmojiCardCss);
 
-import {fetchGroups, getEmojisForGroup} from "@src/emoji/emoji-content";
+import {fetchGroups, getEmojisForGroup, loadFullDataset} from "@src/emoji/emoji-content";
 import browser from "webextension-polyfill";
 
 export type EmojiSelectorPosition = {
@@ -171,7 +171,7 @@ export default class EmojiSelector {
 
     attributeChangedCallback(name: string, oldValue: string, newValue: string) {
         if(oldValue == newValue) return;
-        console.log(`${name} : ${oldValue} -> ${newValue}`);
+        // console.log(`${name} : ${oldValue} -> ${newValue}`);
         switch (name) {
             case "value":
                 this.value = newValue;
@@ -425,6 +425,8 @@ export default class EmojiSelector {
 
     private keydownListener(e: KeyboardEvent) {
         if(this.presentation !== "browser")
+            return;
+        if(e.key === "Escape")
             return;
         console.log(e.key, e.ctrlKey);
         e.stopPropagation();
@@ -735,32 +737,34 @@ export default class EmojiSelector {
                 if(this._inDocument)
                     this.renderReact()
             })
-            getEmojisForGroup(this._currentGroup).then(emojis => {
-                const columns = 10 // Math.ceil(Math.sqrt(emojis.length));
+            loadFullDataset().then(() => {
+                getEmojisForGroup(this._currentGroup).then(emojis => {
+                    const columns = 10 // Math.ceil(Math.sqrt(emojis.length));
 
-                this.geometry = {
-                    shape: {w: 0, h: 49 * 10},
-                }
-                let row = []
-                for(let i = 0; i < emojis.length; i++) {
-                    for(let j = 0; j < columns; j++) {
-                        row.push(emojis[i]);
-                        i++;
+                    this.geometry = {
+                        shape: {w: 0, h: 49 * 10},
                     }
-                    this._browserContent.push(row);
-                    row = []
-                }
-                this.elt.addEventListener("keydown", this.boundKeydownListener, {capture: true})
-                if(this._inDocument)
-                    this.renderReact()
+                    let row = []
+                    for(let i = 0; i < emojis.length; i++) {
+                        for(let j = 0; j < columns; j++) {
+                            row.push(emojis[i]);
+                            i++;
+                        }
+                        this._browserContent.push(row);
+                        row = []
+                    }
+                    this.elt.addEventListener("keydown", this.boundKeydownListener, {capture: true})
+                    if(this._inDocument)
+                        this.renderReact()
+                })
             })
         }
         else {
             this._browserContent = [];
             this.elt.removeEventListener("keydown", this.boundKeydownListener, {capture: true})
+            if(this._inDocument)
+                this.renderReact()
         }
-        if(this._inDocument)
-            this.renderReact()
     }
     get presentation() {
         const attrValue = this.elt.getAttribute("presentation");
