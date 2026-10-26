@@ -109,10 +109,11 @@ export default class FreeSelectorHandler extends EditableHandler<any> {
         }
         this.searchBar.focus()
         this.es.onGroupChanged = this.onGroupChanged.bind(this)
+
+        super.enable(hidden);
+
         if(!hidden)
             this.es.display = true
-
-        super.enable();
     }
 
     disable() {
@@ -174,8 +175,8 @@ export default class FreeSelectorHandler extends EditableHandler<any> {
             if(e.key === "ArrowUp" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowRight")
                 return
         }
-        else
-            super.handleDocumentKeyDown(e);
+
+        super.handleDocumentKeyDown(e);
     }
 
     private onGroupChanged(groupId: number) {
