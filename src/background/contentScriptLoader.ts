@@ -64,12 +64,39 @@ export async function handleExtensionInstalled(dm: DataManager) {
     }
 }
 
-function loadContentScript(tabId: number) {
+const restrictedUrls = [
+    // Firefox and other browser-internal pages
+    /^about:/i,
+    /^(?:chrome|edge|resource|moz-extension|chrome-extension):/i,
+    // Mozilla pages where extensions are restricted
+    /^https?:\/\/(?:addons\.mozilla\.org|accounts\.firefox\.com|accounts-static\.cdn\.mozilla\.net|addons\.cdn\.mozilla\.net|discovery\.addons\.mozilla\.org)(?:[/:?#]|$)/i,
+    // Built-in PDF viewers and tabs opened directly to PDF or image files
+    /\.pdf(?:$|[?#])/i,
+    /\.(?:apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:$|[?#])/i,
+]
+
+async function loadContentScript(tabId: number) {
+    const tabInfo = await browser.tabs.get(tabId);
+    if (tabInfo === undefined) {
+        console.error("Tab not found:", tabId);
+        return;
+    }
+    // Checking if the tab is restricted
+    if(tabInfo.url === undefined) {
+        console.error("Tab URL is undefined:", tabId, tabInfo);
+        return;
+    }
+    for(const pattern of restrictedUrls) {
+        if (pattern.test(tabInfo.url)) {
+            console.warn("Tab URL is restricted, not loading content script:", tabInfo.url, "\ncause : ", pattern);
+            return;
+        }
+    }
     tabs.executeScript(tabId, {file: "content-script-bundle.js"})
         .then(() => {
-            console.log("Content script loaded for tab", tabId);
+            console.log("Content script loaded for tab", tabId, `\n(${tabInfo.title} - ${tabInfo.url})`);
         })
         .catch(err => {
-        console.error("Error loading content script:", err);
+        console.error("Error loading content script:", tabId, `\n(${tabInfo.title} - ${tabInfo.url})\n`, err);
     });
 }
