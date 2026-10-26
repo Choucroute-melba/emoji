@@ -161,7 +161,8 @@ export default abstract class Handler<EltType extends HTMLElement> {
 
         this.status = hidden ? HandlerStatus.ACTIVE_HIDDEN : HandlerStatus.ACTIVE
 
-        this.es.display = false
+        if(hidden)
+            this.es.display = false
 
         if(this.userData.settings.allowEmojiSuggestions || this.userData.favoriteEmojis.length > 0) {
             searchEmoji("", {
