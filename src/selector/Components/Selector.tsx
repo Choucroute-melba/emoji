@@ -66,11 +66,6 @@ export default function Selector({
 
     useEffect(() => {
         if(scrollSnapBottomEmojiRef.current && scrollSnapTopEmojiRef.current) {
-            /*            const bottomSnapRect = scrollSnapBottomEmojiRef.current.getBoundingClientRect();
-                        const topSnapRect = scrollSnapTopEmojiRef.current.getBoundingClientRect();
-                        const selectorRect = selectorRef.current!.getBoundingClientRect();
-                        console.log("bottom snap rect", bottomSnapRect, "\ntop snap rect", topSnapRect, "\nselector rect", selectorRect);
-                        console.log("bottom snap", scrollSnapBottomEmojiRef.current, "\ntop snap", scrollSnapTopEmojiRef.current);*/
             scrollSnapBottomEmojiRef.current.scrollIntoView({behavior: "smooth", block: "nearest", inline: "nearest"});
             scrollSnapTopEmojiRef.current.scrollIntoView({behavior: "smooth", block: "nearest", inline: "nearest"});
         }
