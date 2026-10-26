@@ -134,7 +134,11 @@ export default class AriaDivHandler extends HTMLEditableHandler<HTMLTextAreaElem
         catch (e) {
             this.reportError(new HandlerError("Failed to set caret position after inserting emoji", e instanceof Error ? e : undefined), "error")
         }
-        this.target.dispatchEvent(new Event('input', {bubbles: true}));
+        try {
+            this.target.dispatchEvent(new Event('input', {bubbles: true}));
+        } catch (e) {
+            this.reportError(new HandlerError("Failed to dispatch input event after inserting emoji", e instanceof Error ? e : undefined), "error")
+        }
     }
 
     //endregion
