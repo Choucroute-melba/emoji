@@ -88,7 +88,7 @@ async function loadContentScript(tabId: number) {
     }
     for(const pattern of restrictedUrls) {
         if (pattern.test(tabInfo.url)) {
-            console.warn("Tab URL is restricted, not loading content script:", tabInfo.url, "\ncause : ", pattern);
+            console.info("Tab URL is restricted, not loading content script:", tabInfo.url, "\ncause : ", pattern);
             return;
         }
     }
