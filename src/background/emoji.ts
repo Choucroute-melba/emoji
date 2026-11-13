@@ -320,6 +320,12 @@ export function getEmojiFromUnicode(unicode: string, locale: Locale): Emoji | un
     return emojis.find((e) => e.emoji === unicode);
 }
 
+export function getEmojiFromHexcode(hexcode: string, locale: Locale): CompactEmoji | undefined {
+    const emojis = getEmojiDataset(locale)
+    if(!emojis) throw new Error("Emoji dataset for " + locale + " not loaded yet");
+    return emojis.find((e) => e.hexcode === hexcode);
+}
+
 export function getGroups(locale: Locale): Record<number, string> {
     return getGroupsDataset(locale) || {};
 }
