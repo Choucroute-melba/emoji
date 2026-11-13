@@ -127,7 +127,7 @@ export type SetAllowEmojiSuggestionsMessage = {
 export type ToggleFavoriteEmojiMessage = {
     action: "toggleFavoriteEmoji",
     data: {
-        emoji: string,
+        hexcode: string,
     }
 }
 
