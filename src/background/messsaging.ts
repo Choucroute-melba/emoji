@@ -7,7 +7,7 @@ export type Message = GetSiteSettingsMessage | GetEffectiveModeOnSiteMessage | E
     SetKeepFreeSelectorEnabledMessage | ReadDataMessage | AddDataChangeListenerMessage | RemoveDataChangeListenerMessage |
     GetMostUsedEmojiMessage | ReportEmojiUsageMessage | SetAllowEmojiSuggestionsMessage | DeleteUsageDataMessage |
     ToggleFavoriteEmojiMessage | GetFavoriteEmojisMessage | SearchEmojisMessage | GetEmojiFromShortCodeMessage | GetEmojiFromUnicodeMessage |
-    SetEmojiLocaleMessage | DeclareCustomElementMessage | SetThemeModeMessage | SetActionIconMessage | GetEmojisForGroupMessage |
+    SetEmojiLocaleMessage | DeclareCustomElementMessage | SetThemeModeMessage | SetActionIconMessage | GetEmojisForGroupMessage | GetEmojiFromHexcodeMessage |
     {
         action: "greeting" | "getSettings" | "addSettingsListener" | "getTabId" | "getCurrentTheme" | "toggleAutoHide" |
             "toggleTransparentBackground" | "fetchGroups"
@@ -182,6 +182,13 @@ export type GetEmojiFromUnicodeMessage = {
     data: {
         u: string,
     }
+}
+
+export type GetEmojiFromHexcodeMessage = {
+    action: "getEmojiFromHexcode",
+    data: {
+        hexcode: string,
+    } | string
 }
 
 export type SetEmojiLocaleMessage = {
