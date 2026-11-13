@@ -6,7 +6,7 @@ import {getActiveTab, getActiveTabUrl} from "@src/background/tabs-utils";
 import {getDomainName} from "@src/background/storage-utils";
 import {SiteSettings} from "@src/background/types";
 import {
-    getEmojiDataset,
+    getEmojiDataset, getEmojiFromHexcode,
     getEmojiFromShortCode,
     getEmojiFromUnicode, getEmojiImageUrl, getEmojiOfTheDay,
     getMostUsedEmoji,
@@ -200,6 +200,9 @@ export function listener(message: any, sender: MessageSender, dm: DataManager): 
                 break;
             case "getEmojiFromUnicode":
                 resolve(getEmojiFromUnicode(m.data.u, dm.settings.emojiLocale))
+                break;
+            case "getEmojiFromHexcode":
+                resolve(getEmojiFromHexcode(m.data.hexcode, dm.settings.emojiLocale))
                 break;
             case "setEmojiLocale":
                 loadEmojiDataset(m.data.locale).then(() => {
