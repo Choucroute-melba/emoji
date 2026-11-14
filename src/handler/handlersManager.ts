@@ -39,19 +39,6 @@ const localHandlersUrl = browser.runtime.getURL("/extensions")
 
 export async function getAvailableHandlers(): Promise<HandlerManifest[]> {
     let handlers: HandlerManifest[] = []
-    // TODO: create extensions repository
-/*    console.log("Fetching handlers list from GitHub...");
-    try {
-        const handlersList: string[] = await fetch(remoteHandlersUrl + "/manifests/extensions.json").then(response => response.json())
-        for(const handler of handlersList) {
-            const manifest = await fetch(remoteHandlersUrl + "/manifests/" + handler).then(response => response.json())
-            handlers.push(manifest)
-            console.log("+ " + manifest.name)
-        }
-    }
-    catch (e) {
-        console.error("Error fetching handlers list from GitHub", e);
-    }*/
 
     console.log("Fetching local handlers...");
     try {
