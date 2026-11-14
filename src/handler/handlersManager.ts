@@ -1,6 +1,5 @@
 import browser from "webextension-polyfill";
 import Handler from "./handler";
-import EmojiSelector from "../selector/emojiselector";
 import AriaDivHandler from "../features/aria/handler";
 import HTMLInputHandler from "../features/input/handler";
 import TextAreaHandler from "../features/textarea/handler";
