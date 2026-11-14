@@ -8,7 +8,7 @@
     "skipLibCheck": true,
     "outDir": "dist",
     "sourceMap": true,
-    "moduleResolution": "node",
+    "moduleResolution": "bundler",
     "jsx": "react",
     "baseUrl": "./src",
     "paths": {
