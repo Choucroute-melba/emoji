@@ -4,6 +4,7 @@ import AriaDivHandler from "../features/aria/handler";
 import HTMLInputHandler from "../features/input/handler";
 import TextAreaHandler from "../features/textarea/handler";
 import HTMLIFrameHandler from "../features/iframe/handler";
+import FreeSelectorHandler from "@src/features/freeSelector/handler";
 
 export type HandlerManifest = {
     name: string;
@@ -178,6 +179,8 @@ export async function chooseAndLoadHandler(handlers: HandlerManifest[], e: Keybo
             handlerClass = TextAreaHandler;
         else if(handler.name === "HTMLIframe")
             handlerClass = HTMLIFrameHandler;
+        else if(handler.name === "FreeSelector")
+            handlerClass = FreeSelectorHandler;
         else {
             // Charger dynamiquement la classe du handler via import()
             try {

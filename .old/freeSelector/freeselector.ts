@@ -1,5 +1,5 @@
 import { Emoji } from "emojibase";
-import {EmojiSelectorGeometry} from "@src/selector/emojiselector";
+import {ESGeometry} from "emoji-library";
 import EditableHandler from "../src/handler/editableHandler";
 
 import css from "./freeselector.css?inline";
@@ -236,7 +236,7 @@ export default class FreeSelectorHandler extends EditableHandler<any> {
         super.onThemeUpdated();
     }
 
-    getSelectorGeometry(): Partial<EmojiSelectorGeometry> {
+    getSelectorGeometry(): Partial<ESGeometry> {
         const g = this.getSearchBarGeometry();
         return {
             position: {
@@ -255,7 +255,7 @@ export default class FreeSelectorHandler extends EditableHandler<any> {
         };
     }
 
-    getSearchBarGeometry(sg?: EmojiSelectorGeometry) {
+    getSearchBarGeometry(sg?: ESGeometry) {
         return {
             x: window.innerWidth / 2 - 200,
             y: 150,
@@ -264,7 +264,7 @@ export default class FreeSelectorHandler extends EditableHandler<any> {
         };
     }
 
-    updateSearchBarGeometry(selectorGeometry?: EmojiSelectorGeometry) {
+    updateSearchBarGeometry(selectorGeometry?: ESGeometry) {
         this.log(selectorGeometry, "Updating search bar geometry");
         const g = this.getSearchBarGeometry(selectorGeometry);
         this.container.style.left = g.x + "px";
