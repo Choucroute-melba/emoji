@@ -7,6 +7,23 @@ import browser from "webextension-polyfill";
 import {EmojiImages, LOCALES, SearchOption} from "../emoji/types";
 import DataManager from "./dataManager";
 
+let resolvePromise: () => void = () => {};
+let rejectPromise: () => void = () => {};
+let promiseResolvedOrRejected = false;
+export const datasetAvailable: Promise<void> = new Promise((resolve, reject) => {
+    resolvePromise = () => {
+        if(promiseResolvedOrRejected)
+            return;
+        promiseResolvedOrRejected = true;
+        resolve();
+    };
+    rejectPromise = () => {
+        if(promiseResolvedOrRejected)
+            return;
+        promiseResolvedOrRejected = true;
+        reject();
+    };
+});
 
 type FuseEmoji = {
     emoji: string;
@@ -82,6 +99,7 @@ for(const key in storedDatasets) {
             const data = storedDatasets[key] as Emoji[];
             cachedDataStets.set(locale, data);
             console.log(`locale ${locale} loaded from storage`);
+            resolvePromise();
             const timestampKey = "emojiDataset." + locale + ".timestamp";
             const timestamp = storedDatasets[timestampKey] as number | undefined;
             if(timestamp)
@@ -114,6 +132,7 @@ if(!cachedDataStets.has(defaultLocale)) {
     const emojiIndex = createFuseIndex(emojis);
     cachedIndex.set(defaultLocale, emojiIndex);
     console.log("default emoji dataset (" + defaultLocale + ") loaded.");
+    resolvePromise();
 }
 if(!cachedGroupsDatasets.has(defaultLocale)) {
     const groups = await loadGroupsDataset(defaultLocale);
