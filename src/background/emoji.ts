@@ -168,6 +168,9 @@ export async function loadEmojiDataset(locale: Locale, useBrowserStorage: boolea
                     .then(() => console.log("Emoji dataset for locale " + locale + " stored in cache."));
             });
         return data;
+    }).catch((reason) => {
+        console.error("Failed to fetch emoji dataset for locale " + locale + ": ", reason);
+        throw reason;
     })
 }
 
@@ -219,6 +222,9 @@ export async function loadGroupsDataset(locale: Locale) {
                     .then(() => console.log("Groups dataset for locale " + locale + " stored in cache."));
             });
         return localizedDataset;
+    }).catch((reason) => {
+        console.error("Failed to fetch groups dataset for locale " + locale + ": ", reason);
+        throw reason;
     })
 }
 
