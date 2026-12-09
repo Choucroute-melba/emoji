@@ -1,5 +1,6 @@
-import browser, {tabs} from "webextension-polyfill";
+import browser, {tabs, WebNavigation} from "webextension-polyfill";
 import DataManager from "@src/background/dataManager";
+import OnCommittedDetailsType = WebNavigation.OnCommittedDetailsType;
 
 export function handleActivatedTab(activeInfo: browser.Tabs.OnActivatedActiveInfoType, dm: DataManager) {
     console.log("Activated tab", activeInfo.tabId);
@@ -52,6 +53,30 @@ export function handleTabUpdated(tabId: number, changeInfo: browser.Tabs.OnUpdat
     }
 }
 
+export function handleNavigation(details: OnCommittedDetailsType, dm: DataManager) {
+    const {tabId, frameId, url} = details;
+    if(frameId === 0) return
+    if(!dm.hasConnection(`emoji-tab-${tabId}-${frameId}`)) {
+        loadContentScript(tabId, frameId);
+    }
+    else {
+        // Check if the content script is still responsive by sending a ping message
+        tabs.sendMessage(tabId, "ping", {frameId: frameId})
+            .then(response => {
+                if(!(response as string).startsWith("pong")) {
+                    console.warn("Unexpected response from content script:", response);
+                }
+                else {
+                    console.log("Content script is already loaded for tab", tabId, "frame ID", frameId);
+                }
+            })
+            .catch(err => {
+                console.error("Error sending ping message:", err);
+                loadContentScript(tabId, frameId);
+            });
+    }
+}
+
 export async function handleExtensionInstalled(dm: DataManager) {
     console.log("Extension installed or updated");
     const tabsList = await tabs.query({active: true, currentWindow: true});
@@ -75,7 +100,7 @@ const restrictedUrls = [
     /\.(?:apng|avif|bmp|gif|ico|jpe?g|png|svg|webp)(?:$|[?#])/i,
 ]
 
-async function loadContentScript(tabId: number) {
+async function loadContentScript(tabId: number, frameId?: number) {
     const tabInfo = await browser.tabs.get(tabId);
     if (tabInfo === undefined) {
         console.error("Tab not found:", tabId);
@@ -92,11 +117,11 @@ async function loadContentScript(tabId: number) {
             return;
         }
     }
-    tabs.executeScript(tabId, {file: "content-script-bundle.js"})
+    tabs.executeScript(tabId, {file: "content-script-bundle.js", frameId: frameId, matchAboutBlank: true})
         .then(() => {
-            console.log("Content script loaded for tab", tabId, `\n(${tabInfo.title} - ${tabInfo.url})`);
+            console.log("Content script loaded for tab", tabId, ` frame : ${frameId}\n(${tabInfo.title} - ${tabInfo.url})`);
         })
         .catch(err => {
-        console.error("Error loading content script:", tabId, `\n(${tabInfo.title} - ${tabInfo.url})\n`, err);
+        console.error("Error loading content script:", tabId, ` frame : ${frameId}\n(${tabInfo.title} - ${tabInfo.url})\n`, err);
     });
 }

@@ -149,6 +149,7 @@ const oneOffListener = (msg: any, tab: any) => {
     mainListener(msg)
 }
 
+/*
 async function bindIframeListeners() {
     const iframes: HTMLIFrameElement[] = Array.from(document.querySelectorAll('iframe'));
     for (const iframe of iframes) {
@@ -201,6 +202,7 @@ async function removeIframeListeners() {
     }
     return;
 }
+*/
 
 let mainListenerLoaded = false
 let DOMChangesListenerLoaded = false
@@ -208,18 +210,18 @@ let DOMChangesListenerLoaded = false
 async function applySettings(settings: SiteSettings) {
     // reset listeners before anything
     window.removeEventListener('keydown', mainListener, true)
-    document.removeEventListener('DOMContentLoaded', bindIframeListeners);
+    //document.removeEventListener('DOMContentLoaded', bindIframeListeners);
     browser.runtime.onMessage.removeListener(oneOffListener);
-    observer.disconnect();
-    await removeIframeListeners();
+    //observer.disconnect();
+    //await removeIframeListeners();
 
-    // then enable if needed we need
+    // then enable if needed
     if(settings.enabled || settings.freeSelector) {
         window.addEventListener('keydown', mainListener, true)
         browser.runtime.onMessage.addListener(oneOffListener);
-        document.removeEventListener('DOMContentLoaded', bindIframeListeners);
-        await bindIframeListeners();
-        observer.observe(document.body, {childList: true, subtree: true});
+        //document.removeEventListener('DOMContentLoaded', bindIframeListeners);
+        //await bindIframeListeners();
+        //observer.observe(document.body, {childList: true, subtree: true});
     }
 
     if(settings.enabled && settings.freeSelector) {
@@ -240,13 +242,15 @@ async function applySettings(settings: SiteSettings) {
     console.log(`enabled : [${availableHandlers.map(h => h.name).join(", ")}]\ndisabled : [${disabledHandlers.map(h => h.name).join(", ")}]`)
 }
 
-const observer = new MutationObserver(bindIframeListeners);
+//const observer = new MutationObserver(bindIframeListeners);
 
 let connected = false;
 let tabId = 0;
+let frameId = 0;
 while (!connected) {
     try {
         tabId = (await browser.runtime.sendMessage({ action: "getTabId" })) as number;
+        frameId = (browser.runtime.getFrameId(window))
         connected = true
     }
     catch (e) {
@@ -255,7 +259,7 @@ while (!connected) {
 }
 console.info(`Connected to backend, tabId: ${tabId}`)
 let siteSettings = await browser.runtime.sendMessage({ action: "getEffectiveModeOnSite", data: { url: window.location.href }}) as SiteSettings
-const port = browser.runtime.connect({ name: `emoji-tab-${tabId}` });
+const port = browser.runtime.connect({ name: `emoji-tab-${tabId}${(frameId !== 0) ? `-${frameId}` : ''}` });
 
 port.onMessage.addListener(async (message) => {
     const msg = message as EventMessage

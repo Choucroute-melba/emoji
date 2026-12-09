@@ -6,7 +6,12 @@ import MessageSender = Runtime.MessageSender;
 import {
     getEmojiImageUrl, getEmojiOfTheDay, setActionIcon
 } from "./background/emoji";
-import {handleActivatedTab, handleExtensionInstalled, handleTabUpdated} from "@src/background/contentScriptLoader";
+import {
+    handleActivatedTab,
+    handleExtensionInstalled,
+    handleNavigation,
+    handleTabUpdated
+} from "@src/background/contentScriptLoader";
 
 console.log("background.ts");
 
@@ -53,7 +58,30 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     properties: ["status"]
 })
 
-console.log("5 - Loading content scripts for all active tabs")
+browser.webNavigation.onCommitted.addListener((details) => {
+    handleNavigation(details, dm)
+})
+
+console.log("5 - convert favorite emojis in the storage from unicode to hexcode")
+console.log("waiting for at least one dataset to be loaded")
+const loadedLocale = await datasetAvailable;
+console.log("loaded locale :", loadedLocale)
+const oldValues = dm.favoriteEmojis
+oldValues.forEach((val, index) => {
+    console.log("fav :", val)
+    if(isEmojiHexcode(val)) {
+        return
+    }
+    const hexcode = getEmojiFromUnicode(val, loadedLocale)?.hexcode
+    console.log("hexcode :", hexcode)
+    if(!hexcode) {
+        return;
+    }
+    dm.favoriteEmojis[index] = hexcode
+    console.log("converted :", dm.favoriteEmojis[index])
+})
+
+console.log("6 - Loading content scripts for all active tabs")
 await handleExtensionInstalled(dm)
 
 console.log("done")

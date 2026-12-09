@@ -43,8 +43,9 @@
     "browser_style": true
   },
   "permissions": [
-    "activeTab",
     "<all_urls>",
-    "storage"
+    "activeTab",
+    "storage",
+    "webNavigation"
   ]
 }
