@@ -1,11 +1,20 @@
-import browser, {Manifest} from "webextension-polyfill";
+import {Manifest} from "webextension-polyfill";
 import ThemeType = Manifest.ThemeType;
 import ThemeTypeColorsType = Manifest.ThemeTypeColorsType;
 import {colord} from "colord";
+let browserAvaiable = false
+let browser: typeof import("webextension-polyfill");
+try {
+    browser = await import("webextension-polyfill");
+    browserAvaiable = true;
+} catch (e) {
+    console.warn("cant import browser here")
+}
 
 //region NEW MERGE MECHANISM
 // @ts-ignore
 import {process} from "cssomtools";
+
 // {nestedSelector: string, styles: {propName: string, propValue: string}}
 type RuleMap = Map<string, CSSStyleRule | CSSNestedDeclarations>;
 
@@ -38,8 +47,8 @@ function collectRules(
                 parentRule = parentRule.parentRule
             }
         }
-/*        console.log(nestedSelector.join("|"))
-        console.log(rule)*/
+        /*        console.log(nestedSelector.join("|"))
+                console.log(rule)*/
 
 
         if(rule instanceof CSSStyleRule && rule.style.length > 0) {
@@ -134,6 +143,12 @@ function pickColor(c: ThemeTypeColorsType | undefined, ...keys: (keyof ThemeType
             //console.log(`${key}: %c${value} \t\t%c     %c`, ``, `background-color: ${value};`, "background-color: inherit; color: inherit;")
             return value;
         }
+        else if(Array.isArray(value)) {// value is either [r, g, b] or [r, g, b, a]
+            if(value.length === 3)
+                return `rgb(${value.join(", ")})`
+            if(value.length === 4)
+                return `rgba(${value.join(", ")})`
+        }
     }
     return undefined;
 }
@@ -158,13 +173,19 @@ const colorTokens = [
  * Defaults are defined in base.css
  * Meant to run in content scripts.
  * @param selector - the scope of the variables.
+ * @param name - the name of the theme to use if default fails
  */
-export async function getCssTheme(selector: string): Promise<string> {
+export async function getCssTheme(selector: string, name?: string): Promise<string> {
     const assignedColors = new Map<string, { light: string, dark: string } | undefined>()
-    const theme = await browser.runtime.sendMessage({action: "getCurrentTheme"}) as ThemeType
+    let theme: ThemeType
+    try {
+        theme = await browser.runtime.sendMessage({action: "getCurrentTheme"}) as ThemeType
+    } catch (e) {
+        console.log("Failed to get current theme, trying JSON")
+        theme = await getThemeFromJSON(name ?? "default")
+    }
+    logTheme(theme, name)
     const c = theme.colors
-    const preferredSheme = theme.properties?.color_scheme ||
-        window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
     // console.log(theme)
     let ruleText = `${selector} {\n`
     let pickedColor: string | undefined = undefined
@@ -173,7 +194,8 @@ export async function getCssTheme(selector: string): Promise<string> {
         let color: { light: string, dark: string } | undefined = undefined;
         switch (token) {
             case "--ejz-accent":
-                pickedColor = pickColor(c, "icons_attention", "icons")
+                //@ts-ignore : accentcolor exists in newer versions
+                pickedColor = pickColor(c, "accentcolor", "icons_attention", "icons")
                 color = pickedColor ? { light: pickedColor, dark: pickedColor } : undefined
                 break;
             case "--ejz-accent-hover":
@@ -252,6 +274,17 @@ export async function getCssTheme(selector: string): Promise<string> {
             let varName = `--th-${key.replaceAll('_', '-').toLowerCase()}`
             if (c[key] && typeof c[key] === "string" && c[key] !== "")
                 assignedColors.set(varName, {light: c[key], dark: c[key]})
+            else if(c[key] && Array.isArray(c[key])) {
+                const value = c[key]
+                if(value.length === 3) {
+                    const colorString =  `rgb(${value.join(", ")})`
+                    assignedColors.set(varName, {light: colorString, dark: colorString})
+                }
+                if(value.length === 4) {
+                    const colorString = `rgba(${value.join(", ")})`
+                    assignedColors.set(varName, {light: colorString, dark: colorString})
+                }
+            }
         }
     }
 
@@ -267,6 +300,10 @@ export async function getCssTheme(selector: string): Promise<string> {
     })
     ruleText += "}\n"
     return ruleText;
+}
+
+export async function getThemeFromJSON(name: string) {
+    return await fetch(`themes/${name}.theme.json`).then(res => res.json()) as ThemeType
 }
 
 export async function applyTheme() {
@@ -321,5 +358,36 @@ export async function getRecommendedThemeMode() {
         }
         // console.log(`dark : ${darkSchemeScore}; light : ${lightSchemeScore};`)
         return darkSchemeScore > lightSchemeScore ? "dark" : "light"
+    }
+}
+
+function logTheme(t: ThemeType, name?: string) {
+    const c = t.colors;
+    if(!c) {
+        console.log("no colors in theme", name)
+        return
+    }
+    const keys = Object.keys(c) as (keyof ThemeTypeColorsType)[]
+    console.groupCollapsed(name, "preferred scheme : ", t.properties?.color_scheme)
+    keys.forEach((key) => {
+        if(!c[key]) {
+            console.log(`${key}:`, undefined)
+            return
+        }
+        const color = normalizeColor(c[key])
+        console.log(`${key}: ${color}; \t\t %c     %c`,
+            `background-color: ${color};`, "background-color: inherit; color: inherit;")
+    })
+    console.groupEnd()
+}
+
+function normalizeColor(c: string | number[]) {
+    if (typeof c === "string" && c !== "")
+        return c
+    else if(Array.isArray(c)) {
+        if(c.length === 3)
+            return `rgb(${c.join(", ")})`
+        if(c.length === 4)
+            return `rgba(${c.join(", ")})`
     }
 }
