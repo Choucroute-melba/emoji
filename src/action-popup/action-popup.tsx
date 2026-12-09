@@ -49,10 +49,10 @@ export default function ActionPopup({
 
     return (
         <div>
-            <div className={"highlightSection " + (enabled ? "enabled" : "disabled")}>
+            <div className={"highlightSection top " + (enabled ? "enabled" : "disabled")}>
                 <ToggleButton onChange={onSetEnabled} checked={enabled}>{enabled ? "Autocomplete ON" : "Autocomplete OFF"}</ToggleButton>
             </div>
-            <div className={"siteControlSection highlightSection outlined"}>
+            <div className={"siteControlSection highlightSection outlined bottom"}>
                 <div className={"status"}>
                     <div className={"infoBox"}>
                         <svg style={{width: "10px", height: "10px", marginRight: "5px"}} viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
