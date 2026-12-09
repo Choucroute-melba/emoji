@@ -3,6 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <title>Emoji test site</title>
+    <style>
+        iframe {
+            border: 1px solid grey;
+            border-radius: 5px;
+        }
+        iframe body {
+            min-height: 100px;
+        }
+    </style>
 </head>
 <body>
 <form>
@@ -39,7 +48,7 @@
     <br/>
     <label>
         Redact message :
-        <iframe id="id_msg_text" class="cl_MAIL_SEND_msg_html" frameborder="0" marginheight="0" marginwidth="0"
+        <iframe id="id_msg_text" class="cl_MAIL_SEND_msg_html" src="/iframe-editor.html" frameborder="0" marginheight="0" marginwidth="0"
                 onmouseover="" onmouseout=""
                 onmouseup=""></iframe>
     </label>
