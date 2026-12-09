@@ -2,20 +2,20 @@
     this file is meant to run in the background script
  */
 import Fuse, {FuseIndex} from "fuse.js";
-import {Emoji, fetchEmojis, fetchFromCDN, Locale, MessagesDataset} from "emojibase"
+import {CompactEmoji, fetchEmojis, fetchFromCDN, Locale, MessagesDataset} from "emojibase"
 import browser from "webextension-polyfill";
 import {EmojiImages, LOCALES, SearchOption} from "../emoji/types";
 import DataManager from "./dataManager";
 
-let resolvePromise: () => void = () => {};
+let resolvePromise: (locale: Locale) => void = () => {};
 let rejectPromise: () => void = () => {};
 let promiseResolvedOrRejected = false;
-export const datasetAvailable: Promise<void> = new Promise((resolve, reject) => {
-    resolvePromise = () => {
+export const datasetAvailable = new Promise<Locale>((resolve, reject) => {
+    resolvePromise = (locale: Locale) => {
         if(promiseResolvedOrRejected)
             return;
         promiseResolvedOrRejected = true;
-        resolve();
+        resolve(locale);
     };
     rejectPromise = () => {
         if(promiseResolvedOrRejected)
@@ -31,28 +31,28 @@ type FuseEmoji = {
     shortcodes: string[];
     tags: string[];
 }
-function emojibaseToFuse(e: Emoji): FuseEmoji {
+function emojibaseToFuse(e: CompactEmoji): FuseEmoji {
     return {
-        emoji: e.emoji,
+        emoji: e.unicode,
         label: e.label,
         shortcodes: e.shortcodes || [],
         tags: e.tags || []
     }
 }
-function fuseToEmojiBase(e: FuseEmoji, dataset?: Emoji[]): Emoji {
+function fuseToEmojiBase(e: FuseEmoji, dataset?: CompactEmoji[]): CompactEmoji {
     if(!dataset)
         dataset = cachedDataStets.get("en")!
-    const i =  dataset.findIndex((em) => em.emoji === e.emoji);
+    const i =  dataset.findIndex((em) => em.unicode === e.emoji);
     if(i === -1) throw new Error("Emoji not found in dataset: " + e.emoji);
     return dataset[i];
 }
-function createFuseIndex(dataset: Emoji[] | FuseEmoji[]): FuseIndex<FuseEmoji> {
+function createFuseIndex(dataset: CompactEmoji[] | FuseEmoji[]): FuseIndex<FuseEmoji> {
     if(typeof dataset !== "object" || dataset.length === undefined) throw new Error("Invalid dataset provided");
     if(dataset.length === 0) return Fuse.createIndex([], []);
     return Fuse.createIndex(
         ["tags", "label", "shortcodes"],
-        ((dataset[0] as Emoji).hexcode !== undefined) ?
-            (dataset as Emoji[]).map(emojibaseToFuse) :
+        ((dataset[0] as CompactEmoji).hexcode !== undefined) ?
+            (dataset as CompactEmoji[]).map(emojibaseToFuse) :
             dataset as FuseEmoji[])
 }
 function createFuseSearch(dataset: FuseEmoji[], index: FuseIndex<FuseEmoji>) {
@@ -68,12 +68,13 @@ function createFuseSearch(dataset: FuseEmoji[], index: FuseIndex<FuseEmoji>) {
     }, index);
 }
 
-const cachedDataStets = new Map<Locale, Emoji[]>();
+const cachedDataStets = new Map<Locale, CompactEmoji[]>();
 const cachedIndex = new Map<Locale, FuseIndex<FuseEmoji>>();
 const cachedDataStetsTimeStamps = new Map<Locale, number>();
 const cachedGroupsDatasets = new Map<Locale, Record<number, string>>
 const cachedGroupsDatasetsTimeStamps = new Map<Locale, number>();
 let defaultLocale = browser.i18n.getUILanguage().toLowerCase() as Locale;
+/** Determining the local to use **/
 // @ts-ignore
 if(LOCALES.findIndex(loc => loc.locale === defaultLocale) === -1) {     // check if the default language exists
     const lang = defaultLocale.split("-")[0];
@@ -96,10 +97,18 @@ for(const key in storedDatasets) {
     if(key.startsWith("emojiDataset.")) {
         if(!key.includes(".timestamp")) {
             const locale = key.replace("emojiDataset.", "") as Locale;
-            const data = storedDatasets[key] as Emoji[];
+            const data = storedDatasets[key] as CompactEmoji[];
+            // if the cached dataset contains Emoji objects, we delete it from the storage
+            //@ts-ignore
+            if(data[0] && data[0].emoji) {
+                console.log(`Deleting obsolete dataset for locale ${locale}. storage key : ${key}`);
+                delete storedDatasets[key];
+                await browser.storage.local.remove(key);
+                continue;
+            }
             cachedDataStets.set(locale, data);
             console.log(`locale ${locale} loaded from storage`);
-            resolvePromise();
+            resolvePromise(locale);
             const timestampKey = "emojiDataset." + locale + ".timestamp";
             const timestamp = storedDatasets[timestampKey] as number | undefined;
             if(timestamp)
@@ -132,7 +141,7 @@ if(!cachedDataStets.has(defaultLocale)) {
     const emojiIndex = createFuseIndex(emojis);
     cachedIndex.set(defaultLocale, emojiIndex);
     console.log("default emoji dataset (" + defaultLocale + ") loaded.");
-    resolvePromise();
+    resolvePromise(defaultLocale);
 }
 if(!cachedGroupsDatasets.has(defaultLocale)) {
     const groups = await loadGroupsDataset(defaultLocale);
@@ -141,36 +150,39 @@ if(!cachedGroupsDatasets.has(defaultLocale)) {
 /**
  * Get emoji dataset for a specific locale, using cached / stored data if available and not expired.
  * @param locale
- * @return {Emoji[]} - return null if the locale is not found.
+ * @return {CompactEmoji[]} - return null if the locale is not found.
  */
-export function getEmojiDataset(locale: Locale) : Emoji[] | null {
+export function getEmojiDataset(locale: Locale) : CompactEmoji[] | null {
     const cacheExpirationMs = 1000 * 60 * 60 * 24 * 7; // 7 days
     let cacheExpired = false
     if(cachedDataStets.has(locale)) {
+        const dataset = cachedDataStets.get(locale)!;
         if(cachedDataStetsTimeStamps.get(locale) && Date.now() - cachedDataStetsTimeStamps.get(locale)! < cacheExpirationMs)
-            return cachedDataStets.get(locale)!;
+            return dataset;
         else
             cacheExpired = true;
+
+        if(cacheExpired) {
+            loadEmojiDataset(locale) // renew the cache
+                .catch(e => console.error("Failed to renew cache of emoji dataset for locale " + locale, e));
+            return dataset; // don't make the user wait for the fetch
+        }
     }
 
-    if(cacheExpired) {
-        loadEmojiDataset(locale) // renew the cache
-            .catch(e => console.error("Failed to renew cache of emoji dataset for locale " + locale, e));
-        return cachedDataStets.get(locale)!; // don't make the user wait for the fetch
-    }
+
     // if the dataset is not found, return null
     return null;
 }
 
 /**
- * will fetch the emoji dataset for a specific locale and store it in the cache.
+ * will fetch the emoji dataset for a specific locale from emojibase CDN and store it in the cache.
  * @param locale
- * @param useBrowserStorage : boolean - if false, the function won't try to use browser.storage.local
+ * @param useBrowserStorage : boolean - if false, the function won't write datas to browser.storage.local (disable caching)
  */
 export async function loadEmojiDataset(locale: Locale, useBrowserStorage: boolean = true) {
     console.log("Fetching emoji dataset for locale " + locale + "...");
     return fetchEmojis(locale, {
-        compact: false,
+        compact: true,
         flat: false,
         shortcodes: ['cldr', 'emojibase']
     }).then(data => {
@@ -247,7 +259,9 @@ export async function loadGroupsDataset(locale: Locale) {
     })
 }
 
-export function searchEmoji(searchValue: string, dm: DataManager, options?: SearchOption) : Emoji[] {
+export function searchEmoji(searchValue: string, dm: DataManager, options?: SearchOption) : CompactEmoji[] {
+    const emojis = getEmojiDataset(dm.settings.emojiLocale);
+    if(!emojis) throw new Error("Emoji dataset not loaded yet");
     if (!options) {
         options = {};
     }
@@ -262,10 +276,9 @@ export function searchEmoji(searchValue: string, dm: DataManager, options?: Sear
 
     const maxResults = options.limit;
 
-    const favorites = options.useFavorites ? dm.favoriteEmojis.map(e => getEmojiFromUnicode(e, dm.settings.emojiLocale)!).map(emojibaseToFuse) : [];
+    const favorites = options.useFavorites ? dm.favoriteEmojis.map(e => getEmojiFromHexcode(e, dm.settings.emojiLocale)!).map(emojibaseToFuse) : [];
     const mostUsed = options.useMostUsed ? getMostUsedEmoji(dm, maxResults).emojis.map(emojibaseToFuse) : [];
-    const emojis = getEmojiDataset(dm.settings.emojiLocale);
-    if(!emojis) throw new Error("Emoji dataset not loaded yet");
+
 
     let favResults: FuseEmoji[] = [];
     let mostUsedResults: FuseEmoji[];
@@ -330,7 +343,7 @@ export function searchEmoji(searchValue: string, dm: DataManager, options?: Sear
     }
 }
 
-export function getEmojiFromShortCode(shortcode: string, locale: Locale): Emoji | undefined {
+export function getEmojiFromShortCode(shortcode: string, locale: Locale): CompactEmoji | undefined {
     const emojis = getEmojiDataset(locale);
     if(!emojis) throw new Error("Emoji dataset for " + locale + " not loaded yet");
     return emojis.find((e) => {
@@ -339,10 +352,10 @@ export function getEmojiFromShortCode(shortcode: string, locale: Locale): Emoji 
     });
 }
 
-export function getEmojiFromUnicode(unicode: string, locale: Locale): Emoji | undefined {
+export function getEmojiFromUnicode(unicode: string, locale: Locale): CompactEmoji | undefined {
     const emojis = getEmojiDataset(locale)
-    if(!emojis) throw new Error("Emoji dataset for " + locale + " not loaded yet");
-    return emojis.find((e) => e.emoji === unicode);
+    if(!emojis || emojis.length === 0) throw new Error("Emoji dataset for " + locale + ` not loaded yet, ${emojis}`);
+    return emojis.find((e) => e.unicode === unicode);
 }
 
 export function getEmojiFromHexcode(hexcode: string, locale: Locale): CompactEmoji | undefined {
@@ -361,6 +374,10 @@ export function getEmojisForGroup(groupId: number, locale: Locale) {
     return dataset.filter((e) => e.group === groupId);
 }
 
+export function isEmojiHexcode(val: string): boolean {
+    return val.length > 4
+}
+
 /**
  *
  * @param dm - an instance of DataManager
@@ -368,9 +385,9 @@ export function getEmojisForGroup(groupId: number, locale: Locale) {
  * @returns {emojis: Emoji[], scores: Map<string, number>} an object where emojis is the sorted list of Emoji objects
  * and scores a map from Unicode to the emoji score
  */
-export function getMostUsedEmoji(dm: DataManager, items: number = 10): { emojis: Emoji[], scores: Map<string, number>} {
+export function getMostUsedEmoji(dm: DataManager, items: number = 10): { emojis: CompactEmoji[], scores: Map<string, number>} {
     const emojis = dm.emojiUsage
-    const results: Emoji[] = []
+    const results: CompactEmoji[] = []
     let scores = new Map<string, number>()
     const emojisList = Object.keys(emojis)
     for (const emojiName of emojisList) {

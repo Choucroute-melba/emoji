@@ -1,27 +1,31 @@
-import {Emoji, fetchEmojis, fetchFromCDN, MessagesDataset} from "emojibase"
+import {CompactEmoji, fetchEmojis, fetchFromCDN, MessagesDataset} from "emojibase"
 import browser from "webextension-polyfill";
 import {Message, ReadDataMessage} from "../background/messsaging";
 import {SearchOption} from "./types";
 import * as EmojiUtils from "../background/emoji"
 import {Locale} from "@src/background/types";
 
-let cachedFullDataset: Map<number, Emoji[]> | null = null;
+let cachedFullDataset: Map<number, CompactEmoji[]> | null = null;
 let cachedLocale: Locale | null = null;
 
 export async function searchEmoji(query: string, options?: SearchOption) {
-    return await browser.runtime.sendMessage<Message>({action: "searchEmojis", data: {query: query, options}}) as Emoji[];
+    return await browser.runtime.sendMessage<Message>({action: "searchEmojis", data: {query: query, options}}) as CompactEmoji[];
 }
 
 export async function getEmojiFromShortCode(sc: string) {
-    return await browser.runtime.sendMessage<Message>({action: "getEmojiFromShortCode", data: {sc}}) as Emoji | null;
+    return await browser.runtime.sendMessage<Message>({action: "getEmojiFromShortCode", data: {sc}}) as CompactEmoji | null;
 }
 
 export async function getEmojiFromUnicode(u: string) {
-    return await browser.runtime.sendMessage<Message>({action: "getEmojiFromUnicode", data: {u}}) as Emoji | null;
+    return await browser.runtime.sendMessage<Message>({action: "getEmojiFromUnicode", data: {u}}) as CompactEmoji | null;
 }
 
 export async function getMostUsedEmoji() {
-    return await browser.runtime.sendMessage<Message>({action: "getMostUsedEmoji"}) as { emojis: Emoji[], scores: Map<string, number> };
+    return await browser.runtime.sendMessage<Message>({action: "getMostUsedEmoji"}) as { emojis: CompactEmoji[], scores: Map<string, number> };
+}
+
+export async function getEmojiFromHexcode(h: string) {
+    return await browser.runtime.sendMessage<Message>({action: "getEmojiFromHexcode", data: {hexcode: h}}) as CompactEmoji | null;
 }
 
 export async function fetchGroups(onlineFirst: boolean = true): Promise<Record<number, string>> {
@@ -43,7 +47,7 @@ export async function getEmojisForGroup(group: number, onlineFirst: boolean = tr
     let emojis = EmojiUtils.getEmojisForGroup(group, locale)
     if(emojis)
         return emojis
-    return await browser.runtime.sendMessage<Message>({action: "getEmojisForGroup", data: {group}}) as Emoji[];
+    return await browser.runtime.sendMessage<Message>({action: "getEmojisForGroup", data: {group}}) as CompactEmoji[];
 }
 
 /** Will load and cache the full dataset in the content script. Uses the locale from settings.
@@ -54,11 +58,11 @@ export async function loadFullDataset() {
         return;
     // fetch from CDN
     cachedFullDataset = await fetchEmojis(locale, {
-        compact: false,
+        compact: true,
         flat: false,
         shortcodes: ['cldr', 'emojibase']
     }).then((dataset) => {
-        const sortedDataset = new Map<number, Emoji[]>();
+        const sortedDataset = new Map<number, CompactEmoji[]>();
         console.log(dataset)
         dataset.forEach((emoji) => {
             if(emoji.group === undefined){
@@ -84,7 +88,7 @@ export async function loadFullDataset() {
     // TODO : fetch from background script
     cachedFullDataset = await EmojiUtils.loadEmojiDataset(locale)
         .then((dataset) => {
-        const sortedDataset = new Map<number, Emoji[]>();
+        const sortedDataset = new Map<number, CompactEmoji[]>();
         dataset.forEach((emoji) => {
             if(!emoji.group){
                 if(sortedDataset.has(-1))
