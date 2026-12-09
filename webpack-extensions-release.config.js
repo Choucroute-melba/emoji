@@ -96,6 +96,8 @@ export default {
     resolve: {
         extensions: ['.tsx', '.ts', '.js'],
         alias: {
+            'react': path.resolve(__dirname, 'node_modules', 'react'),
+            'react-dom': path.resolve(__dirname, 'node_modules', 'react-dom'),
             '@src': path.resolve(__dirname, 'src'),
             '@theme': path.resolve(__dirname, 'src/theme'),
         }

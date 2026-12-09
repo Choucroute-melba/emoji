@@ -81,6 +81,8 @@ export default {
     resolve: {
         extensions: ['.tsx', '.ts', '.js'],
         alias: {
+            'react': path.resolve(__dirname, 'node_modules', 'react'),
+            'react-dom': path.resolve(__dirname, 'node_modules', 'react-dom'),
             '@src': path.resolve(__dirname, 'src'),
             '@theme': path.resolve(__dirname, 'src/theme'),
         }
@@ -88,7 +90,8 @@ export default {
     output: {
         filename: '[name]-bundle.js',
         path: path.resolve(__dirname, 'dev'),
-        clean: false,
+        publicPath: "",
+        clean: true,
     },
     devServer: {
         static: './dev',
