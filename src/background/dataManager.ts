@@ -34,6 +34,12 @@ export default class DataManager {
         key: "favoriteEmojis",
         value: [] as string[],
     }
+    private _privateData = {
+        key: "privateData",
+        value: {
+            favoritesConvertedToHexcode: false,
+        }
+    }
 
     private proxyCache = new WeakMap<object, any>();
     private pendingWrites: Map<string, Promise<boolean>> = new Map<string, Promise<boolean>>();
@@ -73,17 +79,10 @@ export default class DataManager {
         const handler: ProxyHandler<any> = {
             get(target, prop, receiver) {
                 const key = getStorageKey(prefix, prop);
-                //console.groupCollapsed(`- proxy get ${key}`)
                 const res = Reflect.get(target, prop, receiver);
                 if(typeof res === 'object' && res !== null) {
-                    /*console.log(res)
-                    console.trace()
-                    console.groupEnd()*/
                     return self.getProxy(res, key);
                 }
-/*                console.log(res)
-                console.trace()
-                console.groupEnd()*/
                 return res;
             },
             set(target, prop, value, receiver) {
@@ -267,11 +266,12 @@ export default class DataManager {
         // @ts-ignore
         const keys = await browser.storage.sync.getKeys() as string[];
         for(let key of keys) {
-            if(![this._settings.key, this._emojiUsage.key, this._favoriteEmojis.key].includes(key)) {
+            if(![this._settings.key, this._emojiUsage.key, this._favoriteEmojis.key, this._privateData.key].includes(key)) {
                 console.log(`Removing unwanted key ${key}`)
                 await browser.storage.sync.remove(key)
             }
         }
+
         if(!(await this._readData("settings"))) {
             console.log("write whole settings object", this._settings.value)
             await this.writeData("settings", this._settings.value)
@@ -295,6 +295,7 @@ export default class DataManager {
             await this.writeData(this._settings.key, storedSettings)
             this._settings.value = storedSettings;
         }
+
         if(!(await this._readData("emojiUsage"))) {
             await this.writeData("emojiUsage", this._emojiUsage.value)
             console.info("emojiUsage key created", this._emojiUsage.value)
@@ -302,6 +303,7 @@ export default class DataManager {
         else {
             this.emojiUsage = await this._readData(this._emojiUsage.key) as typeof this._emojiUsage.value;
         }
+
         if(!(await this._readData("favoriteEmojis"))) {
             await this.writeData("favoriteEmojis", this._favoriteEmojis.value)
             console.info("favoriteEmojis key created", this._favoriteEmojis.value)
@@ -309,6 +311,29 @@ export default class DataManager {
         else {
             this.favoriteEmojis = await this._readData(this._favoriteEmojis.key) as unknown as typeof this._favoriteEmojis.value;
         }
+
+        if(!(await this._readData(this._privateData.key))) {
+            await this.writeData(this._privateData.key, this._privateData.value)
+            console.log("privateData key created and populated", this._privateData.value)
+        }
+        else {
+            console.log("writing privateData default values if needed")
+            const storedPrivateData = (await this._readData(this._privateData.key)) as typeof this._privateData.value;
+            const storedKeys = Object.keys(storedPrivateData);
+            const defaultPrivateData = this._privateData.value;
+            for(const key of Object.keys(defaultPrivateData)) {
+                //@ts-ignore
+                if(!storedPrivateData[key]) {
+                    //@ts-ignore
+                    storedPrivateData[key] = this._privateData.value[key];
+                    //@ts-ignore
+                    console.log(`+ ${key}: ${this._settings.value[key] as any}`)
+                }
+            }
+            await this.writeData(this._privateData.key, storedPrivateData)
+            this._privateData.value = storedPrivateData;
+        }
+
         console.log("Storage initialized")
         this.storageReady = true;
     }
@@ -422,9 +447,9 @@ export default class DataManager {
     }
     private boundOnMessage = this.onMessage.bind(this);
 
-    async removeFavoriteEmoji(emoji: string) {
+    async removeFavoriteEmoji(hexcode: string) {
         const previousValue = this._favoriteEmojis.value
-        this.favoriteEmojis = this.favoriteEmojis.filter(e => e !== emoji)
+        this.favoriteEmojis = this.favoriteEmojis.filter(e => e !== hexcode)
         await this.writeData(this._favoriteEmojis.key, this._favoriteEmojis.value)
         this.onDataChange(this._favoriteEmojis.key, this._favoriteEmojis.value, previousValue)
     }
@@ -451,6 +476,9 @@ export default class DataManager {
         this.getProxy(this._emojiUsage.value, this._emojiUsage.key, true);
     }
 
+    /**
+     * Hexcodes of emojis that are marked as favorites by the user.
+     */
     get favoriteEmojis():typeof this._favoriteEmojis.value {
         return this.getProxy(this._favoriteEmojis.value, this._favoriteEmojis.key);
     }
@@ -460,6 +488,14 @@ export default class DataManager {
     protected set favoriteEmojis(value: typeof this._favoriteEmojis.value) {
         this._favoriteEmojis.value = value;
         this.getProxy(this._favoriteEmojis.value, this._favoriteEmojis.key, true);
+    }
+
+    protected get privateData(): typeof this._privateData.value {
+        return this.getProxy(this._privateData.value, this._privateData.key);
+    }
+    protected set privateData(value: typeof this._privateData.value) {
+        this._privateData.value = value;
+        this.getProxy(this._privateData.value, this._privateData.key, true);
     }
 
     deleteEmojiUsage() {
