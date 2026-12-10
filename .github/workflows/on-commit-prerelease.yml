@@ -21,6 +21,9 @@ jobs:
       - name: Create dist directory
         run: mkdir -p dist
 
+      - name: Install dependencies
+        run: npm install
+
       - name: Install web-ext
         run: npm install --save-dev web-ext
 
@@ -30,10 +33,10 @@ jobs:
           tar -czf dist/emoji-src-$TAG_NAME.zip --exclude=node_modules --exclude=build --exclude=.idea --exclude=.junie --exclude=dist --exclude=dev *
 
       - name: Build bundled extensions
-        run: webpack --config webpack-extensions-release.config.js
+        run: npx webpack --config webpack-extensions-release.config.js
 
       - name: Build extension
-        run: webpack --config webpack-pre-release.config.js
+        run: npx webpack --config webpack-pre-release.config.js
 
       - name: Sign Extension
         env:
