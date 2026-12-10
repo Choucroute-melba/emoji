@@ -4,8 +4,8 @@ import browser, {browserAction} from "webextension-polyfill";
 import {EventMessage, Message, SetKeepFreeSelectorEnabledMessage} from "./background/messsaging";
 import {GlobalSettings} from "./background/types";
 import {parseStorageKey} from "./background/storage-utils";
-import {getEmojiFromUnicode, getMostUsedEmoji} from "./emoji/emoji-content";
-import {Emoji, Locale} from "emojibase"
+import {getEmojiFromHexcode, getEmojiFromUnicode, getMostUsedEmoji} from "./emoji/emoji-content";
+import {CompactEmoji, Locale} from "emojibase"
 import React from "react";
 import {calculateEmojiScore, calculateEmojiSignals} from "./background/emoji";
 
@@ -82,18 +82,21 @@ function setActionIcon(icon: string) {
     return browser.runtime.sendMessage<Message>({action: "setActionIcon", data: {unicode : icon}})
 }
 
-function toggleFavoriteEmoji(emoji: Emoji | string) {
+/**
+ * @param emoji - if string, it is a hexcode.
+ */
+function toggleFavoriteEmoji(emoji: CompactEmoji | string) {
     browser.runtime.sendMessage({
         action: "toggleFavoriteEmoji",
         data: {
-            emoji: typeof emoji === "string" ? emoji : emoji.emoji
+            hexcode: typeof emoji === "string" ? emoji : emoji.hexcode
         }
     } as Message)
-    const index = favoriteEmojis.findIndex((e) => e.emoji === (typeof emoji === "string" ? emoji : emoji.emoji));
+    const index = favoriteEmojis.findIndex((e) => e.hexcode === (typeof emoji === "string" ? emoji : emoji.hexcode));
     if(index >= 0) favoriteEmojis.splice(index, 1);
     else {
         if(typeof emoji === "string")
-            getEmojiFromUnicode(emoji).then(emoji => {
+            getEmojiFromHexcode(emoji).then(emoji => {
                 emoji && favoriteEmojis.push(emoji)
                 renderSettings();
             })
@@ -191,12 +194,12 @@ const mostUsed = (await getMostUsedEmoji()).emojis;
 const usageData = await browser.runtime.sendMessage<Message>({
     action: "readData",
     data: {
-        key: mostUsed.map(emoji => `emojiUsage[${emoji.emoji}]`)
+        key: mostUsed.map(emoji => `emojiUsage[${emoji.unicode}]`)
     }
 }) as {[key: string]: any}
-const usageInfos = new Map<Emoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>();
+const usageInfos = new Map<CompactEmoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>();
 for (const emoji of mostUsed) {
-    const usage = usageData[`emojiUsage[${emoji.emoji}]`] as {count: number, firstUsed: number, lastUsed: number}
+    const usage = usageData[`emojiUsage[${emoji.unicode}]`] as {count: number, firstUsed: number, lastUsed: number}
     const signals = calculateEmojiSignals(usage)
     const score = calculateEmojiScore(usage)
     usageInfos.set(emoji, {
@@ -209,7 +212,7 @@ for (const emoji of mostUsed) {
     });
 }
 
-const favoriteEmojis = (await browser.runtime.sendMessage({action: "getFavoriteEmojis"})) as Emoji[];
+const favoriteEmojis = (await browser.runtime.sendMessage({action: "getFavoriteEmojis"})) as CompactEmoji[];
 
 const rootElt = document.getElementById('react-root')!;
 const root = createRoot(rootElt)

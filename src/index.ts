@@ -1,3 +1,6 @@
+//@ts-ignore
+__webpack_public_path__ = browser.runtime.getURL('/')
+
 import Handler, {HandlerStatus} from "./handler/handler";
 import {
     buildShortcutString,
@@ -96,14 +99,13 @@ async function mainListener(this: any, e: KeyboardEvent | string) {
         console.groupEnd()
         if(h) {
             if(!currentHandler) {
-                const onExit = () => {
+                currentHandler = new h((isCommand ? document.activeElement : e.target) as any);
+
+                currentHandler.onExit = () => {
                     currentHandler = null
                     console.log("EmojiSelector closed")
                     window.addEventListener('keydown', mainListener, true)
-                }
-                currentHandler = new h((isCommand ? document.activeElement : e.target) as any);
-
-                currentHandler.onExit = onExit;
+                };
                 currentHandler.readyPromise.then(() => { // Wait for constructor to finish
                     console.log(currentHandler ? `%cHandled by ${currentHandler.HandlerName}` : "%cNo handler found", (currentHandler ? 'color: #00FF00' : 'color: #FF0000') + '; font-weight: bold')
 

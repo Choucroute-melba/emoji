@@ -1,11 +1,9 @@
 import '@src/base.css'
 import './SettingsPage.css'
-import '@src/selector/Components/EmojiCard.css'
-import '@src/selector/Components/Selector.css'
 import React from 'react'
 import {useState} from 'react';
 import {GlobalSettings} from "../background/types";
-import {Emoji, Locale} from "emojibase";
+import {CompactEmoji, Locale} from "emojibase";
 import browser from "webextension-polyfill";
 import BehaviourPage from "@src/settings/Components/BehaviourPage";
 import ThemingPage from "@src/settings/Components/ThemingPage";
@@ -26,15 +24,15 @@ export default function SettingsPage({settings, usageData, favoriteEmojis,
     setActionIcon
 } : {
     settings: GlobalSettings
-    usageData: Map<Emoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>,
-    favoriteEmojis: Emoji[]
+    usageData: Map<CompactEmoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>,
+    favoriteEmojis: CompactEmoji[]
     toggleKeepFreeSelectorEnabled: (enable: boolean) => void,
     toggleGloballyEnabled: (enable: boolean) => void,
     toggleFreeSelectorGloballyEnabled: (enable: boolean) => void,
     toggleSiteEnabled: (url: string, enable: boolean) => void,
     toggleAllowEmojiSuggestions: (enable: boolean) => void
     deleteUsageData: () => void,
-    toggleFavoriteEmoji: (emoji: Emoji | string) => void,
+    toggleFavoriteEmoji: (emoji: CompactEmoji | string) => void,
     setEmojiLocale: (locale: Locale) => Promise<true>,
     toggleAutoHide: () => void,
     setThemeMode: (mode: "light" | "dark" | "system" | "color") => void,

@@ -1,5 +1,3 @@
-import DataManager from "./dataManager";
-
 export function getDomainName(url: string) {
     let domain = ""
     try {

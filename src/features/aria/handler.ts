@@ -1,12 +1,12 @@
 import HTMLEditableHandler from "../../handler/editableHandler";
-import {EmojiSelectorGeometry} from "@src/selector/emojiselector";
-import {getPositionFromEditableDivCaret} from "@src/selector/selector-utils";
-import {Emoji} from "emojibase";
+import {ESGeometry, ESPosition} from "emojeezer-library";
+import {getPositionFromEditableDivCaret} from "emojeezer-library/utilities";
+import {CompactEmoji} from "emojibase";
 import {HandlerError, HandlerStatus} from "@src/handler/handler";
 
 export default class AriaDivHandler extends HTMLEditableHandler<HTMLTextAreaElement> {
-    static sites = []
-    static targets = ["div"]
+    static sites = ["*"]
+    static targets = ["*"]
     static HandlerName = "AriaDiv"
 
     readonly HandlerName: string = AriaDivHandler.HandlerName;
@@ -44,9 +44,19 @@ export default class AriaDivHandler extends HTMLEditableHandler<HTMLTextAreaElem
 
     //region protected methods ---
 
-    getSelectorGeometry(): Partial<EmojiSelectorGeometry> {
-        const pos =  getPositionFromEditableDivCaret(this.target, this.window.getSelection());
-        return {...pos, shape: {w: 300, h: 0}};
+    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position: Partial<ESPosition> } {
+        const pos = getPositionFromEditableDivCaret(this.target, this.window.getSelection());
+        return {
+            position: {
+                x: pos.position.x,
+                y: pos.position.y,
+                anchor: pos.placement === "up" ? "bottom-left" : "top-left",
+                mode: this.esPositionMode
+            },
+            geometry: {
+                width: Math.max(Math.min(this.target.offsetWidth, 400), 200)
+            }
+        }
     }
 
     protected getSelectionPosition(): { start: number; end: number; direction: string } {
@@ -114,22 +124,23 @@ export default class AriaDivHandler extends HTMLEditableHandler<HTMLTextAreaElem
         return newSearchPosition
     }
 
-    protected async insertEmoji(emoji: Emoji) {
+    protected async insertEmoji(emoji: CompactEmoji) {
         if(!this.searchPosition) {
             this.reportError("Search position is undefined, cannot insert emoji", this.active ? "fatal" : "warning");
             if(this.active) this.status = HandlerStatus.ERROR
             return;
         }
+        this.disable()
         const selection = this.window.getSelection();
         if(!selection) return;
         // this.log((selection), `Insert Emoji - ${this.searchPosition.begin} -> ${this.searchPosition.end} : ${this.searchPosition.caret}`, true)
         // this.log(null, selection.focusNode!.nodeValue?.toString())
 
-        selection.focusNode!.nodeValue = selection.focusNode!.nodeValue!.slice(0, this.searchPosition.begin) + emoji.emoji + selection.focusNode!.nodeValue!.slice(this.searchPosition.end)
+        selection.focusNode!.nodeValue = selection.focusNode!.nodeValue!.slice(0, this.searchPosition.begin) + emoji.unicode + selection.focusNode!.nodeValue!.slice(this.searchPosition.end)
         //this.log(null, selection.focusNode!.nodeValue?.toString())
         try {
             //this.log(selection.focusNode, "setting position : " + (this.searchPosition.begin + emoji.unicode.length).toString())
-            selection.setPosition(selection.focusNode, this.searchPosition.begin + emoji.emoji.length)
+            selection.setPosition(selection.focusNode, this.searchPosition.begin + emoji.unicode.length)
         }
         catch (e) {
             this.reportError(new HandlerError("Failed to set caret position after inserting emoji", e instanceof Error ? e : undefined), "error")

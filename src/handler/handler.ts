@@ -1,6 +1,6 @@
-import EmojiSelector, {EmojiSelectorGeometry} from "../selector/emojiselector";
+import EmojiSelector, {ESGeometry, ESPosition} from "emojeezer-library";
 import {getEmojiFromShortCode, searchEmoji} from "../emoji/emoji-content";
-import {Emoji} from "emojibase"
+import {CompactEmoji} from "emojibase"
 import {
     EventMessage,
     GetFavoriteEmojisMessage,
@@ -8,9 +8,18 @@ import {
     GetSiteSettingsMessage,
     Message
 } from "../background/messsaging";
-import browser, {Menus} from "webextension-polyfill";
+import browser, {Manifest} from "webextension-polyfill";
 import {GlobalSettings, SiteSettings} from "@src/background/types";
-import {getCssTheme} from "@theme/theme-utils";
+import {getCssTheme, getRecommendedThemeMode, mergeStyleSheets} from "@theme/theme-utils";
+
+import baseCss from "@src/base.css?inline"
+import resetCss from "@theme/reset.css?inline"
+import ThemeType = Manifest.ThemeType;
+
+const baseSheet = new CSSStyleSheet()
+baseSheet.replaceSync(baseCss)
+const resetSheet = new CSSStyleSheet()
+resetSheet.replaceSync(resetCss)
 
 const colors =
    ['#FF6633', '#FFB399', '#FF33FF', '#FFFF99', '#00B3E6',
@@ -63,24 +72,29 @@ export default abstract class Handler<EltType extends HTMLElement> {
 
     protected readonly detectedFrameworks: string[] = Handler.detectFrameworks();
 
-    protected es: EmojiSelector = new EmojiSelector()
     protected esRoot: HTMLElement = document.createElement("div")
+    protected es: EmojiSelector = new EmojiSelector(this.esRoot)
     protected _target: EltType;
     protected instanceId: number = Date.now()
     protected color = colors[Math.floor(Math.random() * colors.length)]
     private _search = ""
-    protected searchResults: Emoji[] = []
+    protected searchResults: CompactEmoji[] = []
     private _focusedIndex: number = -1
     private _status: HandlerStatus = HandlerStatus.NOT_READY
     private _userData : {
         settings: GlobalSettings,
         siteSettings: SiteSettings,
         favoriteEmojis: string[],
-        frequentEmojis: { emojis: Emoji[], scores: Map<string, number>}
+        frequentEmojis: { emojis: CompactEmoji[], scores: Map<string, number>}
     } | undefined = undefined
     private _errors: HandlerError[] = []
     protected port?: browser.Runtime.Port
     private _themeVariables : string = ""
+    protected focusExpectedOn: "selector" | "target" | "both" = "both"
+    private _targetReceivedFocus: boolean = false
+    private _selectorReceivedFocus: boolean = false
+    // when focusExpectedOn is set to both
+    private _focusLostTimeout: number | undefined
 
     private readyResolver!: (status: HandlerStatus) => void
     private readyRejecter!: (reason?: any) => void
@@ -94,7 +108,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
     /** public callbacks **/
 
     onExit: (() => void) = () => {console.warn("onExit not provided.")}
-    onSearchFinished: ((selected: Emoji) => void) = (selected: Emoji) => {this.info(null, `onSearchFinished(selecte: ${selected}) not provided`)}
+    onSearchFinished: ((selected: CompactEmoji) => void) = (selected: CompactEmoji) => {this.info(null, `onSearchFinished(selecte: ${selected}) not provided`)}
     onSearchCancelled: ((reason: string) => void) = (reason: string) => {this.info(null, `onSearchCancelled(reason: ${reason}) not provided`)}
     onStatusChanged: ((oldValue: HandlerStatus, newValue: HandlerStatus) => void) = () => {console.warn("onStatusChanged not provided.")}
     onError: ((error: HandlerError) => void) = (error: HandlerError) => {}
@@ -113,9 +127,9 @@ export default abstract class Handler<EltType extends HTMLElement> {
                 this.port.postMessage({action: "addDataChangeListener", data: {keys: "*"}})
                 this.status = HandlerStatus.INACTIVE // handler is ready
                 this.info(null, "Handler ready, idle.")
-                this.es.favoriteEmojis = this.userData.favoriteEmojis
-                this.es.themeMode = this.userData.settings.themeMode
-                this.es.backgroundBlur = this.userData.settings.transparentBackground
+                this.es.favorites = this.userData.favoriteEmojis
+                this.es.theming = this.userData.settings.themeMode
+                this.es.useTransparency = this.userData.settings.transparentBackground
                 this.readyResolver(this.status)
                 if(this.userData.settings.themeMode === "color") {
                     getCssTheme(":root, :host").then(theme => {
@@ -136,7 +150,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
 
     /** ------- **/
     /** actions **/
-    //region
+    //region actions
 
 
     enable(hidden: boolean = false) {
@@ -157,9 +171,14 @@ export default abstract class Handler<EltType extends HTMLElement> {
         if(this.target.ownerDocument !== document) {
             this.target.ownerDocument.addEventListener('focusin', this.boundOnActiveElementChanged)
         }
+        document.addEventListener('focusout', this.boundOnActiveElementChanged)
+        if(this.target.ownerDocument !== document) {
+            this.target.ownerDocument.addEventListener('focusout', this.boundOnActiveElementChanged)
+        }
         this.target.addEventListener('blur', this.boundOnTargetBlur)
+        this.es.onSelectorReceiveFocus = this.boundOnSelectorReceivedFocus
 
-        this.status = hidden ? HandlerStatus.ACTIVE_HIDDEN : HandlerStatus.ACTIVE
+        this.status = HandlerStatus.ACTIVE_HIDDEN
 
         if(hidden)
             this.es.display = false
@@ -174,14 +193,11 @@ export default abstract class Handler<EltType extends HTMLElement> {
             })
         }
 
-        if(!hidden) {
-            document.body.appendChild(this.esRoot)
-            this.es.place(this.esRoot)
-            this.es.onEmojiChosen = this.boundChooseEmoji
-            this.es.onToggleEmojiFavorite = this.boundToggleFavorite
-            this.es.themeMode = this.userData.settings.themeMode
-            this.es.backgroundBlur = this.userData.settings.transparentBackground
-        }
+        if(!hidden)
+            this.show()
+
+        if(this.targetHasFocus && this.focusExpectedOn === "target" || this.focusExpectedOn === "both")
+            this._targetReceivedFocus = true
     }
 
     disable() {
@@ -202,13 +218,17 @@ export default abstract class Handler<EltType extends HTMLElement> {
         if(this.target.ownerDocument !== document) {
             this.target.ownerDocument.removeEventListener('focusin', this.boundOnActiveElementChanged)
         }
+        document.removeEventListener('focusout', this.boundOnActiveElementChanged)
+        if(this.target.ownerDocument !== document) {
+            this.target.ownerDocument.removeEventListener('focusout', this.boundOnActiveElementChanged)
+        }
         this.target.removeEventListener('blur', this.boundOnTargetBlur)
 
         if(this.status === HandlerStatus.ACTIVE) {
             this.es.remove()
             this.esRoot.remove()
-            this.es.onEmojiChosen = null as any
-            this.es.onToggleEmojiFavorite = null as any
+            this.es.onEmojiClicked = null as any
+            this.es.onFavoriteToggled = null as any
         }
         this.status = HandlerStatus.INACTIVE
     }
@@ -220,8 +240,9 @@ export default abstract class Handler<EltType extends HTMLElement> {
             this.status = HandlerStatus.ACTIVE_HIDDEN
             this.es.remove()
             this.esRoot.remove()
-            this.es.onEmojiChosen = null as any
-            this.es.onToggleEmojiFavorite = null as any
+            this.es.onEmojiClicked = null as any
+            this.es.onFavoriteToggled = null as any
+            this.es.onCloseSelector = null as any
         }
     }
 
@@ -231,9 +252,15 @@ export default abstract class Handler<EltType extends HTMLElement> {
         else {
             this.status = HandlerStatus.ACTIVE
             document.body.appendChild(this.esRoot)
-            this.es.place(this.esRoot)
-            this.es.onEmojiChosen = this.boundChooseEmoji
-            this.es.onToggleEmojiFavorite = this.boundToggleFavorite
+            const g = this.getSelectorGeometry()
+            this.log(g, undefined, false)
+            this.es.place({position: g.position, geometry: g.geometry})
+            this.applyThemeToSelector()
+            this.es.onEmojiClicked = this.boundChooseEmoji
+            this.es.onFavoriteToggled = this.boundToggleFavorite
+            this.es.onCloseSelector = this.boundOnSelectorClose
+            this.es.theming = this.userData.settings.themeMode
+            this.es.useTransparency = this.userData.settings.transparentBackground
         }
     }
 
@@ -257,8 +284,8 @@ export default abstract class Handler<EltType extends HTMLElement> {
     }
 
     protected chooseEmoji(): void;
-    protected chooseEmoji(emoji: Emoji): void;
-    protected chooseEmoji(emoji?: Emoji) {
+    protected chooseEmoji(emoji: CompactEmoji): void;
+    protected chooseEmoji(emoji?: CompactEmoji) {
         if(!this.active) return
         if(!emoji)
             emoji = this.focusedEmoji
@@ -275,8 +302,12 @@ export default abstract class Handler<EltType extends HTMLElement> {
         this.onSearchDismissed(trigger) // internal hook
     }
 
-    protected toggleFavorite(emoji: string | Emoji) {
-        this.sendMessageToBackground({action: "toggleFavoriteEmoji", data: {emoji: (typeof emoji === "string" ? emoji : emoji.emoji)}})
+    /** Currently the newValue parameter is ignored.
+     * @param emoji - The emoji to toggle favorite status for (as CompactEmoji or hexcode).
+     * @param newValue
+     * **/
+    protected toggleFavorite(emoji: CompactEmoji | string, newValue?: boolean) {
+        this.sendMessageToBackground({action: "toggleFavoriteEmoji", data: {hexcode: (typeof emoji === "string" ? emoji : emoji.hexcode)}})
         // state will be updated when the background script notifies us of the change
     }
     protected boundToggleFavorite = this.toggleFavorite.bind(this)
@@ -290,7 +321,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
             this.focusedIndex--
 
         if(this.focusedIndex >= 0)
-            this.es.setFocusedEmoji(this.focusedIndex)
+            this.es.selectedEmoji = this.focusedEmoji?.hexcode || ""
     }
 
     protected focusDown() {
@@ -302,20 +333,20 @@ export default abstract class Handler<EltType extends HTMLElement> {
             this.focusedIndex++
 
         if(this.focusedIndex >= 0)
-            this.es.setFocusedEmoji(this.focusedIndex)
+            this.es.selectedEmoji = this.focusedEmoji?.hexcode || ""
     }
 //endregion
 
     /** --------------- **/
     /** protected hooks **/
-    //region
+    //region protected hooks
 
     /** Called when an emoji is selected
      * Should call reportEmojiUsage if allowed by settings and use case
-     * @param {Emoji} emoji - the selected emoji
+     * @param {CompactEmoji} emoji - the selected emoji
      * @protected
      */
-    protected abstract onEmojiChosen(emoji: Emoji): void
+    protected abstract onEmojiChosen(emoji: CompactEmoji): void
 
     /** Called when the handler is destroyed
      * you need to clean up any event listeners or references here
@@ -348,20 +379,19 @@ export default abstract class Handler<EltType extends HTMLElement> {
         if(this.search.length === 0 && this.searchResults.length === 0) {
             // the user has not typed anything, no suggestions are allowed, and there are no favorites to display, don't show the ui
             this.focusedIndex = -1
-            this.es.options = []
+            this.es.searchResults = []
             return
         }
         else if(this.status === HandlerStatus.ACTIVE) {
             this.es.display = true
-            this.es.options = this.searchResults
+            this.es.searchResults = this.searchResults
         }
 
         if(this.searchResults.length === 0) {
             this.focusedIndex = -1
         }
         else {
-            if(this.focusedIndex === -1)
-                this.focusedIndex = 0
+            this.focusedIndex = 0
         }
     }
 
@@ -395,13 +425,13 @@ export default abstract class Handler<EltType extends HTMLElement> {
      * @protected
      */
     protected onThemeUpdated() {
-        this.es.themeMode = this.userData.settings.themeMode
+        this.es.theming = this.userData.settings.themeMode
     }
     //endregion
 
     /**---------------------------**/
     /** protected event listeners **/
-    //region
+    //region protected event listeners
 
     /** this listener listens only to events that happen at the document level, on the capture phase */
     protected handleDocumentKeyDown(e: KeyboardEvent) {
@@ -416,7 +446,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
                         break;
                     }
                     if(e.ctrlKey)
-                        this.toggleFavorite(this.focusedEmoji.emoji)
+                        this.toggleFavorite(this.focusedEmoji)
                     else
                         this.chooseEmoji(this.focusedEmoji)
                     break;
@@ -441,15 +471,71 @@ export default abstract class Handler<EltType extends HTMLElement> {
     }
     private readonly boundHandleDocumentKeydown = this.handleDocumentKeyDown.bind(this)
 
-    protected onActiveElementChanged(e: FocusEvent) {
-        if(document.activeElement !== this.target && !this.es.hasFocus) {
+    protected onActiveElementChanged(e: FocusEvent, timedOut: boolean = false) {
+        this.log(document.activeElement, `\nexpected on ${this.focusExpectedOn}, ${timedOut && "timedOut"}\ntarget feceived focus: ${this._targetReceivedFocus}, selector received focus: ${this._selectorReceivedFocus}`, false)
+        if(this.targetHasFocus && (this.focusExpectedOn === "target" || this.focusExpectedOn === "both")) {
+            this.log(document.activeElement, "target received focus")
+            this._targetReceivedFocus = true
+            return
+        }
+        if(this.es.hasFocus && (this.focusExpectedOn === "selector" || this.focusExpectedOn === "both")) {
+            this.log(document.activeElement, "selector received focus")
+            this._selectorReceivedFocus = true
+            return
+        }
+
+        if(!this.targetHasFocus && this._targetReceivedFocus && this.focusExpectedOn !== "both") {
+            this.log(document.activeElement, "new active element, not the target but only the target was expected to receive focus")
             if(this.userData.settings.enableAutoHide)
-                this.dismissSearch("FOCUS_LOST")
+                this.dismissSearch("TARGET_LOST_FOCUS")
+            else
+                console.log("onActiveElementChanged (TARGET_LOST_FOCUS)")
+        }
+        // Now uses the onLoseFocus signal sent by the selector
+/*        else if (!this.es.hasFocus && this._selectorReceivedFocus && this.focusExpectedOn !== "both") {
+            this.log(document.activeElement, "new active element, not the selector but only the selector was expected to receive focus")
+            if(this.userData.settings.enableAutoHide)
+                this.dismissSearch("SELECTOR_LOST_FOCUS")
+            else
+                console.log("onActiveElementChanged (SELECTOR_LOST_FOCUS)")
+        }*/
+        else if (this.focusExpectedOn === "both" && (!this.es.hasFocus && !this.targetHasFocus && (this._selectorReceivedFocus || this._targetReceivedFocus))) {
+            this.log(document.activeElement, "new active element, and it is neither the target nor the selector")
+            if(this.userData.settings.enableAutoHide) {
+                if(!timedOut) {
+                    this.log(null, "waiting to see if we get back the focus")
+                    this._focusLostTimeout = window.setTimeout(this.onActiveElementChanged.bind(this, e, true), 100)
+                }
+                else {
+                    this.log(null, "timed out waiting for focus")
+                    window.clearTimeout(this._focusLostTimeout)
+                    this._focusLostTimeout = undefined
+                    this.dismissSearch("FOCUS_LOST")
+                }
+            }
             else
                 console.log("onActiveElementChanged (FOCUS_LOST)")
         }
     }
     private readonly boundOnActiveElementChanged = this.onActiveElementChanged.bind(this)
+
+    private onSelectorReceivedFocus() {
+        if(this.focusExpectedOn === "selector" || this.focusExpectedOn === "both") {
+            this.log(document.activeElement, "selector said it received focus")
+            this._selectorReceivedFocus = true
+        }
+    }
+    private readonly boundOnSelectorReceivedFocus = this.onSelectorReceivedFocus.bind(this)
+
+    private onSelectorLostFocus() {
+        if(this.focusExpectedOn === "selector") { // the "both" cas is handled by onActiveElementChanged
+            this.log(document.activeElement, "selector said it lost focus but was the only one expected to receive focus")
+            if(this.userData.settings.enableAutoHide)
+                this.dismissSearch("SELECTOR_LOST_FOCUS")
+            else
+                console.log("onActiveElementChanged (SELECTOR_LOST_FOCUS)")
+        }
+    }
 
     protected onDocumentPointerEvent(e: MouseEvent) {
         if(e.target === this.target)
@@ -457,7 +543,9 @@ export default abstract class Handler<EltType extends HTMLElement> {
         else if(e.target === this.es.element)
             return // console.log("selector clicked")
         else if(this.userData.settings.enableAutoHide)
-            this.dismissSearch("OUTSIDE_CLICK")
+            // this effect is disabled
+            // this.dismissSearch("OUTSIDE_CLICK")
+            return;
         else
             console.log("onDocumentPointerEvent (OUTSIDE_CLICK)")
     }
@@ -489,13 +577,13 @@ export default abstract class Handler<EltType extends HTMLElement> {
             this._userData.settings = await this.getSettings()
             this._userData.siteSettings = await this.getSiteSettings()
             if(msg.data.key === "settings.themeMode")
-                this.es.themeMode = this._userData.settings.themeMode
+                this.es.theming = this._userData.settings.themeMode
             if(msg.data.key === "settings.transparentBackground")
-                this.es.backgroundBlur = this._userData.settings.transparentBackground
+                this.es.useTransparency = this._userData.settings.transparentBackground
         }
         else if(msg.data.key.startsWith("favoriteEmojis")) {
             this._userData.favoriteEmojis = await this.getFavoriteEmojis()
-            this.es.favoriteEmojis = this._userData.favoriteEmojis
+            this.es.favorites = this._userData.favoriteEmojis
         }
         else if(msg.data.key.startsWith("emojiUsage")) {
             this._userData.frequentEmojis = await this.getEmojiUsage()
@@ -507,21 +595,43 @@ export default abstract class Handler<EltType extends HTMLElement> {
 
     /**------------------------------**/
     /** Protected methods, utilities*/
-    //region
+    //region Protected methods, utilities
 
-    abstract getSelectorGeometry(): Partial<EmojiSelectorGeometry>
+    abstract getSelectorGeometry(): {geometry?: Partial<ESGeometry>, position?: Partial<ESPosition>}
 
-    protected reportEmojiUsage(emoji: Emoji | string) {
+    protected reportEmojiUsage(emoji: CompactEmoji | string) {
         return this.sendMessageToBackground({
             action: "reportEmojiUsage",
             data: {
-                emoji: typeof emoji === "string" ? emoji : emoji.emoji,
+                emoji: typeof emoji === "string" ? emoji : emoji.unicode,
             }
         })
     }
 
     protected sendMessageToBackground(message: Message): Promise<any> {
         return browser.runtime.sendMessage(message)
+    }
+
+    protected applyThemeToSelector() {
+        if(this._userData?.settings.themeMode === "light" || this._userData?.settings.themeMode === "dark") {
+            this.es.theming = this._userData.settings.themeMode
+            mergeStyleSheets(resetSheet, baseSheet, ":host")
+        }
+        else if (this._userData?.settings.themeMode === "system") {
+            this.es.theming = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+            mergeStyleSheets(resetSheet, baseSheet, ":host")
+        }
+        else {
+            getRecommendedThemeMode().then((recommendedThemeMode) => {
+                this.es.theming = recommendedThemeMode === "system" ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : recommendedThemeMode
+                this.log(null, `recommended theming : ${recommendedThemeMode}`)
+                getCssTheme(":root, :host").then((theme) => {
+                    const themeSheet = new CSSStyleSheet()
+                    themeSheet.replaceSync(theme)
+                    this.es.baseSheet = mergeStyleSheets(mergeStyleSheets(resetSheet, baseSheet, ":host"), themeSheet, ":host")
+                })
+            })
+        }
     }
 
     protected reportError(error: string | HandlerError | Error, severity: Severity = "log") {
@@ -572,13 +682,13 @@ export default abstract class Handler<EltType extends HTMLElement> {
     protected async getFavoriteEmojis() {
         const data = await browser.runtime.sendMessage<GetFavoriteEmojisMessage>({
             action: "getFavoriteEmojis"
-        }) as Emoji[]
-        return data.map((e) => e.emoji)
+        }) as CompactEmoji[]
+        return data.map((e) => e.hexcode)
     }
     protected async getEmojiUsage() {
         return await browser.runtime.sendMessage<GetMostUsedEmojiMessage>({
             action: "getMostUsedEmoji"
-        }) as { emojis: Emoji[], scores: Map<string, number>}
+        }) as { emojis: CompactEmoji[], scores: Map<string, number>}
     }
     protected async updateUserData() {
         this._userData = {
@@ -660,7 +770,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
 
 
     /** Getters and setters */
-    // region
+    // region Getters and setters
 
     /** changing the search value will automatically update search results.
      * shortcodes are automatically detected by default, override onSearchUpdated to change this */
@@ -695,7 +805,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
             throw new Error(`Selected index out of range : ${value} (max : ${this.searchResults.length - 1})`)
         this._focusedIndex = value
         if(this.status === HandlerStatus.ACTIVE)
-            this.es.setFocusedEmoji(this._focusedIndex)
+            this.es.selectedEmoji = this.focusedEmoji?.hexcode || ""
     }
     protected get focusedIndex() { return this._focusedIndex }
 
@@ -725,6 +835,16 @@ export default abstract class Handler<EltType extends HTMLElement> {
 
     protected get themeVariables() {
         return this._themeVariables
+    }
+
+    protected get targetReceivedFocus() { return this._targetReceivedFocus }
+    protected get selectorReceivedFocus() { return this._selectorReceivedFocus }
+
+    protected get targetHasFocus() {
+        return document.activeElement === this.target ||
+            this.target.ownerDocument.activeElement === this.target ||
+            this.target.contains(document.activeElement) ||
+            this.target.contains(this.target.ownerDocument.activeElement)
     }
 
     protected get errors() { return this._errors }

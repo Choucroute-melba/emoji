@@ -16,5 +16,6 @@ yarn-error.log*
 /.idea/discord.xml
 /release-process.md
 /dist/
+/.old
 
 package-lock.json

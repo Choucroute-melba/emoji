@@ -13,7 +13,7 @@ import {
     loadEmojiDataset,
     searchEmoji, setActionIcon
 } from "@src/background/emoji";
-import {Emoji} from "emojibase";
+import {CompactEmoji} from "emojibase";
 
 export function listener(message: any, sender: MessageSender, dm: DataManager): Promise<unknown> {
     const p = new Promise<unknown>(async (r, reject) => {
@@ -164,11 +164,11 @@ export function listener(message: any, sender: MessageSender, dm: DataManager): 
                 resolve(true);
                 break;
             case "toggleFavoriteEmoji": {
-                const index = dm.favoriteEmojis.indexOf(m.data.emoji)
+                const index = dm.favoriteEmojis.indexOf(m.data.hexcode)
                 if(index == -1)
-                    dm.favoriteEmojis.push(m.data.emoji);
+                    dm.favoriteEmojis.push(m.data.hexcode);
                 else {
-                    await dm.removeFavoriteEmoji(m.data.emoji);
+                    await dm.removeFavoriteEmoji(m.data.hexcode);
                 }
                 resolve(true);
             }
@@ -178,10 +178,10 @@ export function listener(message: any, sender: MessageSender, dm: DataManager): 
                 resolve(true)
                 break;
             case "getFavoriteEmojis": {
-                const unicodes = dm.favoriteEmojis;
-                const emojis: Emoji[] = []
-                for(const e of unicodes) {
-                    const emojiData = getEmojiFromUnicode(e, dm.settings.emojiLocale)
+                const hexcodes = dm.favoriteEmojis;
+                const emojis: CompactEmoji[] = []
+                for(const e of hexcodes) {
+                    const emojiData = getEmojiFromHexcode(e, dm.settings.emojiLocale)
                     if(!emojiData)
                         throw new Error(`non existent emoji: ${e}`)
                     emojis.push(emojiData);

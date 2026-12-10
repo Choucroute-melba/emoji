@@ -5,7 +5,7 @@ import EditableHandler from "../src/handler/editableHandler";
 import css from "./freeselector.css?inline";
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(css);
-import resetCss from "@theme/reset.text.css"
+import resetCss from "@theme/reset.css"
 import {getRecommendedThemeMode, mergeStyleSheets} from "@theme/theme-utils";
 import baseCss from "@src/base.css?inline";
 const resetSheet = new CSSStyleSheet();

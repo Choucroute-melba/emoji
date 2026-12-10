@@ -1,6 +1,6 @@
 import HTMLEditableHandler from "../../handler/editableHandler";
-import {EmojiSelectorGeometry} from "@src/selector/emojiselector";
-import {getPositionFromElement} from "@src/selector/selector-utils";
+import {ESGeometry, ESPosition} from "emojeezer-library";
+import {getPositionFromElement} from "emojeezer-library/utilities";
 
 export default class HTMLInputHandler extends HTMLEditableHandler<HTMLInputElement> {
     static sites = []
@@ -23,13 +23,19 @@ export default class HTMLInputHandler extends HTMLEditableHandler<HTMLInputEleme
 
     //region protected methods ---
 
-    getSelectorGeometry(): Partial<EmojiSelectorGeometry> {
-        const {position, placement} = getPositionFromElement(this.target);
+    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position: Partial<ESPosition> } {
+        const pos = getPositionFromElement(this.target);
         return {
-            position,
-            placement,
-            shape: {w: 300, h: 0}
-        };
+            position: {
+                x: pos.position.x,
+                y: pos.position.y,
+                anchor: pos.placement === "up" ? "bottom-left" : "top-left",
+                mode: this.esPositionMode
+            },
+            geometry: {
+                width: Math.max(Math.min(this.target.offsetWidth, 400), 200)
+            }
+        }
     }
     //endregion
 }

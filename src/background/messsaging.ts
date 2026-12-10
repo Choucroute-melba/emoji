@@ -188,7 +188,7 @@ export type GetEmojiFromHexcodeMessage = {
     action: "getEmojiFromHexcode",
     data: {
         hexcode: string,
-    } | string
+    }
 }
 
 export type SetEmojiLocaleMessage = {

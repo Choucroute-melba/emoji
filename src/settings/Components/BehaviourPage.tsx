@@ -1,8 +1,8 @@
 import React, {useState} from "react";
 import {GlobalSettings, SiteSettings} from "@src/background/types";
 import browser from "webextension-polyfill";
-import EmojiCard from "@src/selector/Components/EmojiCard";
-import {Emoji, Locale} from "emojibase";
+import {EmojiCard} from "emojeezer-library";
+import {CompactEmoji, Locale} from "emojibase";
 import {LOCALES} from "@src/emoji/types";
 import './BehaviourPage.css'
 import ToggleButton from "@src/Components/ToggleButton";
@@ -23,15 +23,15 @@ export default function BehaviourPage(
         toggleSiteEnabled,
     } : {
         settings: GlobalSettings
-        usageData: Map<Emoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>,
-        favoriteEmojis: Emoji[]
+        usageData: Map<CompactEmoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>,
+        favoriteEmojis: CompactEmoji[]
         toggleKeepFreeSelectorEnabled: (enable: boolean) => void,
         toggleGloballyEnabled: (enable: boolean) => void,
         toggleFreeSelectorGloballyEnabled: (enable: boolean) => void,
         toggleSiteEnabled: (url: string, enable: boolean) => void,
         toggleAllowEmojiSuggestions: (enable: boolean) => void
         deleteUsageData: () => void,
-        toggleFavoriteEmoji: (emoji: Emoji | string) => void,
+        toggleFavoriteEmoji: (emoji: CompactEmoji | string) => void,
         setEmojiLocale: (locale: Locale) => Promise<true>,
         toggleAutoHide: () => void,
     }) {
@@ -108,9 +108,9 @@ export default function BehaviourPage(
                     usageData.size === 0 ? <p className={"placeholder"}>No usage data yet</p> : Array.from(usageData.entries()).map(([emoji, data]) => {
                         return <EmojiUsageItem emoji={emoji}
                                                data={data}
-                                               key={emoji.emoji}
-                                               isFavorite={favoriteEmojis.findIndex((e) => e.emoji === emoji.emoji) !== -1}
-                                               onFavoriteToggle={toggleFavoriteEmoji.bind(null, emoji.emoji) as (emoji: Emoji) => void}
+                                               key={emoji.hexcode}
+                                               isFavorite={favoriteEmojis.findIndex((e) => e.unicode === emoji.unicode) !== -1}
+                                               onFavoriteToggle={toggleFavoriteEmoji.bind(null, emoji.hexcode) as (emoji: CompactEmoji) => void}
                         />
                     })
                 }
@@ -129,7 +129,8 @@ export default function BehaviourPage(
                                 toggleFavoriteEmoji(emoji)
                             }}
                             cardStyle={"full"}
-                            key={emoji.emoji}
+                            key={emoji.hexcode}
+                            allowNativeFocus={false}
                         /></div>
                     })
                 }
@@ -172,10 +173,10 @@ function SiteBlacklistItem({siteSettings, onEnable}: {
 }
 
 function EmojiUsageItem({emoji, data, isFavorite, onFavoriteToggle}: {
-    emoji: Emoji,
+    emoji: CompactEmoji,
     data: {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}
     isFavorite: boolean,
-    onFavoriteToggle: (emoji: Emoji) => void
+    onFavoriteToggle: (emoji: CompactEmoji) => void
 }) {
     const [displayDetails, setDisplayDetails] = React.useState(false);
     return (
@@ -186,7 +187,9 @@ function EmojiUsageItem({emoji, data, isFavorite, onFavoriteToggle}: {
                 isFavorite={isFavorite}
                 onClick={() => {setDisplayDetails(!displayDetails)}}
                 onFavoriteToggle={onFavoriteToggle}
-                cardStyle={"square"}/>
+                cardStyle={"square"}
+                allowNativeFocus={false}
+            />
             {displayDetails && <EmojiUsageDetails emoji={emoji} data={data}/>}
         </div>
 
@@ -194,7 +197,7 @@ function EmojiUsageItem({emoji, data, isFavorite, onFavoriteToggle}: {
 }
 
 function EmojiUsageDetails({emoji, data}: {
-    emoji: Emoji
+    emoji: CompactEmoji
     data: {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}
 }) {
     return (

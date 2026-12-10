@@ -1,10 +1,15 @@
+//@ts-ignore
+__webpack_public_path__ = browser.runtime.getURL('/')
+
 import './background/user-engagement'
 import browser, {Runtime} from "webextension-polyfill";
 import {listener} from "@src/background/messagesListener";
 import DataManager from "./background/dataManager";
 import MessageSender = Runtime.MessageSender;
 import {
-    getEmojiImageUrl, getEmojiOfTheDay, setActionIcon
+    getEmojiFromUnicode,
+    getEmojiImageUrl, getEmojiOfTheDay, isEmojiHexcode, setActionIcon
+    , datasetAvailable
 } from "./background/emoji";
 import {
     handleActivatedTab,

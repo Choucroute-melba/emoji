@@ -1,5 +1,5 @@
-import Handler, {HandlerStatus} from "./handler";
-import {Emoji} from "emojibase";
+import Handler from "./handler";
+import {CompactEmoji} from "emojibase";
 import {setNativeValue, setValueFromSafeOrigin, verifyEmojiInsertion} from "./utils";
 
 type EditableElement = HTMLInputElement | HTMLTextAreaElement
@@ -28,7 +28,7 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
 
 
     private _mode: "selection" | "default" = "selection"
-    protected esMode: typeof this.es.mode = "absolute"
+    protected esPositionMode: typeof this.es.position.mode = "absolute"
 
     protected constructor(target: EditableType) {
         super(target);
@@ -45,12 +45,6 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
         this.searchPosition = this.getSearchPosition()
 
         super.enable(hidden);
-        if(this.status === HandlerStatus.ACTIVE) {
-            this.es.mode = this.esMode
-            this.es.geometry = this.getSelectorGeometry()
-            if(this.searchResults.length === 0)
-                this.es.display = false
-        }
     }
 
     disable() {
@@ -61,15 +55,15 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
 
     show() {
         super.show();
-        this.es.mode = this.esMode
-        this.es.geometry = this.getSelectorGeometry()
+        this.es.position = {mode: this.esPositionMode}
+
     }
 
     //endregion
 
     //region protected hooks
 
-    protected async onEmojiChosen(emoji: Emoji): Promise<void> {
+    protected async onEmojiChosen(emoji: CompactEmoji): Promise<void> {
         await this.insertEmoji(emoji)
         this.reportEmojiUsage(emoji)
         this.destroy()
@@ -82,7 +76,7 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
 
     //region protected methods
 
-    protected async insertEmoji(emoji: Emoji) {
+    protected async insertEmoji(emoji: CompactEmoji) {
         if(!this.searchPosition) {
             this.reportError("Search position is undefined, cannot insert emoji", this.active ? "fatal" : "warning");
             return;
@@ -90,7 +84,7 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
         this.disable() // avoid triggering events listeners when changing the value of the input
         const newValue =
             this.target.value.slice(0, this.searchPosition.begin) +
-            emoji.emoji +
+            emoji.unicode +
             this.target.value.slice(this.searchPosition.end);
 
         const setCursor = () => {
@@ -99,14 +93,14 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
                 return;
             }
             this.target.setSelectionRange(
-                this.searchPosition.begin + emoji.emoji.length,
-                this.searchPosition.begin + emoji.emoji.length
+                this.searchPosition.begin + emoji.unicode.length,
+                this.searchPosition.begin + emoji.unicode.length
             );
         };
 
         if (this.detectedFrameworks.includes("Next.js")) {
             this.info(this.target, `Inserting emoji using setValueFromSafeOrigin for Next.js compatibility`, true);
-            setValueFromSafeOrigin(this.target, newValue);
+            await setValueFromSafeOrigin(this.target, newValue);
             setCursor();
             return;
         }
@@ -206,9 +200,11 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
             e.stopPropagation()
             e.preventDefault()
             if(e.ctrlKey)
-                this.es.onToggleEmojiFavorite(this.es.getFocusedEmoji())
+                if(this.focusedEmoji)
+                    this.boundToggleFavorite(this.focusedEmoji)
             else
-                this.chooseEmoji(this.es.getFocusedEmoji())
+                if(this.focusedEmoji)
+                    this.chooseEmoji(this.focusedEmoji)
         }
     }
     private readonly boundHandleKeydown: (e: KeyboardEvent) => void

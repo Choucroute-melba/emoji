@@ -1,6 +1,6 @@
 import HTMLEditableHandler from "../../handler/editableHandler";
-import EmojiSelector, {EmojiSelectorGeometry} from "../../selector/emojiselector";
-import {getPositionFromTextareaCaret} from "@src/selector/selector-utils";
+import EmojiSelector, {ESGeometry, ESPosition} from "emojeezer-library";
+import {getPositionFromTextareaCaret} from "emojeezer-library/utilities";
 
 
 export default class TextAreaHandler extends HTMLEditableHandler<HTMLTextAreaElement> {
@@ -25,9 +25,19 @@ export default class TextAreaHandler extends HTMLEditableHandler<HTMLTextAreaEle
 
     //region protected methods ---
 
-    getSelectorGeometry(): Partial<EmojiSelectorGeometry> {
+    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position: Partial<ESPosition> } {
         const pos = getPositionFromTextareaCaret(this.target);
-        return {...pos, shape: {w: 300, h: 0}};
+        return {
+            position: {
+                x: pos.position.x,
+                y: pos.position.y,
+                anchor: pos.placement === "up" ? "bottom-left" : "top-left",
+                mode: this.esPositionMode
+            },
+            geometry: {
+                width: Math.max(Math.min(this.target.offsetWidth, 400), 200)
+            }
+        }
     }
     //endregion
 }
