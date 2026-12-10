@@ -38,7 +38,8 @@ export type Locale =
     | 'th'
     | 'uk'
     | 'zh-hant'
-    | 'zh';
+    | 'zh'
+    | 'vi';
 
 
 export type GlobalSettings = {
