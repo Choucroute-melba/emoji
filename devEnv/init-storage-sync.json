@@ -1,0 +1,89 @@
+{
+  "emojiUsage": {
+    "🌫️": {
+      "count": 1,
+      "firstUsed": 1782936185561,
+      "lastUsed": 1782936185561
+    },
+    "😂": {
+      "count": 9,
+      "firstUsed": 1785260999592,
+      "lastUsed": 1791363430317
+    },
+    "😌": {
+      "count": 1,
+      "firstUsed": 1785514465721,
+      "lastUsed": 1785514465721
+    },
+    "😁": {
+      "count": 1,
+      "firstUsed": 1786209686364,
+      "lastUsed": 1786209686364
+    },
+    "🖕": {
+      "count": 1,
+      "firstUsed": 1787433134284,
+      "lastUsed": 1787433134284
+    },
+    "😅": {
+      "count": 4,
+      "firstUsed": 1788893608370,
+      "lastUsed": 1790883437201
+    },
+    "🙄": {
+      "count": 1,
+      "firstUsed": 1789040280698,
+      "lastUsed": 1789040280698
+    },
+    "✋️": {
+      "count": 1,
+      "firstUsed": 1789728091167,
+      "lastUsed": 1789728091167
+    },
+    "🤷": {
+      "count": 2,
+      "firstUsed": 1789975184675,
+      "lastUsed": 1790934606834
+    },
+    "😬": {
+      "count": 1,
+      "firstUsed": 1790328360583,
+      "lastUsed": 1790328360583
+    },
+    "👀": {
+      "count": 4,
+      "firstUsed": 1790883357000,
+      "lastUsed": 1791363339483
+    }
+  },
+  "settings": {
+    "enabled": true,
+    "freeSelector": true,
+    "keepFreeSelectorEnabled": true,
+    "actionIcon": "😉",
+    "useEmojiOfTheDay": false,
+    "allowEmojiSuggestions": true,
+    "emojiLocale": "en-gb",
+    "enableAutoHide": true,
+    "themeMode": "color",
+    "transparentBackground": true,
+    "sites": {
+      "calendar.proton.me": {
+        "url": "calendar.proton.me",
+        "enabled": false,
+        "freeSelector": true
+      }
+    }
+  },
+  "favoriteEmojis": [
+    "1F605",
+    "1F602",
+    "1F643",
+    "1F644",
+    "1F612",
+    "1F595"
+  ],
+  "privateData": {
+    "favoritesConvertedToHexcode": false
+  }
+}

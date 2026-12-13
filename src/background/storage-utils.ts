@@ -1,3 +1,5 @@
+import browser from "webextension-polyfill";
+
 export function getDomainName(url: string) {
     let domain = ""
     try {
@@ -60,4 +62,33 @@ export function getStorageKey(prefix: string, prop: symbol | string): string {
         key += "[" + prop.toString() + "]"
     }
     return key
+}
+
+export async function resetStorageWithDebugDatas() {
+    console.log("0 - Write storage with initial data if needed")
+
+    const localData = (await fetch(browser.runtime.getURL("/init-storage-local.json"))
+            .then((res)=> res.json())
+            .catch((e) => {
+                console.info("no init-storage-local.json", e)
+            })
+    )
+    const syncData = (await fetch(browser.runtime.getURL("/init-storage-sync.json"))
+            .then((res)=> res.json())
+            .catch((e) => {
+                console.info("no init-storage-sync.json", e)
+            })
+    )
+
+    if(localData) {
+        await browser.storage.local.clear()
+        await browser.storage.local.set(localData)
+        console.info("wrote local storage data")
+    }
+
+    if(syncData) {
+        await browser.storage.sync.clear()
+        await browser.storage.sync.set(syncData)
+        console.info("wrote sync storage data")
+    }
 }
