@@ -9,7 +9,7 @@ import {
     getEmojiDataset, getEmojiFromHexcode,
     getEmojiFromShortCode,
     getEmojiFromUnicode, getEmojiImageUrl, getEmojiOfTheDay,
-    getMostUsedEmoji,
+    getMostUsedEmojis,
     loadEmojiDataset,
     searchEmoji, setActionIcon
 } from "@src/background/emoji";
@@ -141,17 +141,17 @@ export function listener(message: any, sender: MessageSender, dm: DataManager): 
                     resolve(true)
                     break;
                 }
-                if(!dm.emojiUsage[m.data.emoji]) {
-                    dm.emojiUsage[m.data.emoji] = {count: 1, firstUsed: Date.now(), lastUsed: Date.now()}
+                if(!dm.emojiUsage[m.data.hexcode]) {
+                    dm.emojiUsage[m.data.hexcode] = {count: 1, firstUsed: Date.now(), lastUsed: Date.now()}
                 }
                 else {
-                    dm.emojiUsage[m.data.emoji].count++;
-                    dm.emojiUsage[m.data.emoji].lastUsed = Date.now();
+                    dm.emojiUsage[m.data.hexcode].count++;
+                    dm.emojiUsage[m.data.hexcode].lastUsed = Date.now();
                 }
                 resolve(true);
                 break;
-            case "getMostUsedEmoji": {
-                const data = getMostUsedEmoji(dm, m.data?.count)
+            case "getMostUsedEmojis": {
+                const data = getMostUsedEmojis(dm, m.data?.count)
                 resolve(data);
             }
                 break;

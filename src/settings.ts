@@ -194,12 +194,12 @@ const mostUsed = (await getMostUsedEmoji()).emojis;
 const usageData = await browser.runtime.sendMessage<Message>({
     action: "readData",
     data: {
-        key: mostUsed.map(emoji => `emojiUsage[${emoji.unicode}]`)
+        key: mostUsed.map(emoji => `emojiUsage[${emoji.hexcode}]`)
     }
 }) as {[key: string]: any}
 const usageInfos = new Map<CompactEmoji, {count: number, firstUsed: number, lastUsed: number, recency: number, frequency: number, score: number}>();
 for (const emoji of mostUsed) {
-    const usage = usageData[`emojiUsage[${emoji.unicode}]`] as {count: number, firstUsed: number, lastUsed: number}
+    const usage = usageData[`emojiUsage[${emoji.hexcode}]`] as {count: number, firstUsed: number, lastUsed: number}
     const signals = calculateEmojiSignals(usage)
     const score = calculateEmojiScore(usage)
     usageInfos.set(emoji, {

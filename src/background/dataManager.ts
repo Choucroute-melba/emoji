@@ -499,6 +499,6 @@ export default class DataManager {
     }
 
     deleteEmojiUsage() {
-        this.emojiUsage = {};
+        this.emojiUsage = {}
     }
 }

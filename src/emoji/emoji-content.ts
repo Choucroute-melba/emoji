@@ -21,7 +21,7 @@ export async function getEmojiFromUnicode(u: string) {
 }
 
 export async function getMostUsedEmoji() {
-    return await browser.runtime.sendMessage<Message>({action: "getMostUsedEmoji"}) as { emojis: CompactEmoji[], scores: Map<string, number> };
+    return await browser.runtime.sendMessage<Message>({action: "getMostUsedEmojis"}) as { emojis: CompactEmoji[], scores: Map<string, number> };
 }
 
 export async function getEmojiFromHexcode(h: string) {

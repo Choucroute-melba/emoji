@@ -26,7 +26,7 @@ export const datasetAvailable = new Promise<Locale>((resolve, reject) => {
     };
 });
 
-await resetStorageWithDebugDatas()
+//await resetStorageWithDebugDatas()
 
 type FuseEmoji = {
     emoji: string;
@@ -198,8 +198,6 @@ export function getEmojiDataset(locale: Locale) : CompactEmoji[] | null {
             return dataset; // don't make the user wait for the fetch
         }
     }
-
-
     // if the dataset is not found, return null
     return null;
 }
@@ -236,7 +234,7 @@ export async function loadEmojiDataset(locale: Locale, useBrowserStorage: boolea
 }
 
 /**
- * Will return the group dataset if the corresponding locale is found in cache, otherwise it will return null and will fetch
+ * Will return the group dataset if the corresponding locale is found in cache, null otherwise
  * the dataset for the next call.
  * @param locale
  */
@@ -250,8 +248,6 @@ export function getGroupsDataset(locale: Locale): Record<number, string> | null 
             cacheExpired = true;
     }
     else {
-        loadGroupsDataset(locale) // load the dataset if not cached
-            .catch(e => console.error("Failed to load groups dataset for locale " + locale, e));
         return null; // don't make the user wait for the fetch
     }
 
@@ -311,7 +307,7 @@ export function searchEmoji(searchValue: string, dm: DataManager, options?: Sear
             .filter((e: CompactEmoji | undefined) => e !== undefined)
             .map(emojibaseToFuse) : [];
     const mostUsed = options.useMostUsed ?
-        getMostUsedEmoji(dm, maxResults).emojis
+        getMostUsedEmojis(dm, maxResults).emojis
             .filter((e: CompactEmoji) => e !== undefined)
             .map(emojibaseToFuse) : [];
 
@@ -418,25 +414,26 @@ export function isEmojiHexcode(val: string): boolean {
  *
  * @param dm - an instance of DataManager
  * @param items - max number of items to return
- * @returns {emojis: Emoji[], scores: Map<string, number>} an object where emojis is the sorted list of Emoji objects
+ * @returns {emojis: CompactEmoji[], scores: Map<string, number>} an object where emojis is the sorted list of Emoji objects
  * and scores a map from Unicode to the emoji score
  */
-export function getMostUsedEmoji(dm: DataManager, items: number = 10): { emojis: CompactEmoji[], scores: Map<string, number>} {
+export function getMostUsedEmojis(dm: DataManager, items: number = 10): { emojis: CompactEmoji[], scores: Map<string, number>} {
     const emojis = dm.readonlyEmojiUsage
     const results: CompactEmoji[] = []
     let scores = new Map<string, number>()
     const emojisList = Object.keys(emojis)
-    for (const emojiName of emojisList) {
-        const emojiData = emojis[emojiName]
+    for (const hexcode of emojisList) {
+        const emojiData = emojis[hexcode]
         const score = calculateEmojiScore(emojiData)
-        scores.set(emojiName, score)
+        scores.set(hexcode, score)
     }
     let mostUsedEmojis = Array.from(scores.entries()).sort((a, b) => b[1] - a[1])
     if(items != -1)
         mostUsedEmojis = mostUsedEmojis.slice(0, items)
 
     for(const e of mostUsedEmojis) {
-        const emojiData = getEmojiFromUnicode(e[0], dm.settings.emojiLocale)!
+        const emojiData = getEmojiFromHexcode(e[0], dm.settings.emojiLocale)!
+        console.log("got", emojiData, 'from hexcode', e[0])
         results.push(emojiData);
     }
     return {emojis: results, scores};

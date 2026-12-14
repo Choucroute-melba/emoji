@@ -603,7 +603,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
         return this.sendMessageToBackground({
             action: "reportEmojiUsage",
             data: {
-                emoji: typeof emoji === "string" ? emoji : emoji.unicode,
+                hexcode: typeof emoji === "string" ? emoji : emoji.hexcode,
             }
         })
     }
@@ -687,7 +687,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
     }
     protected async getEmojiUsage() {
         return await browser.runtime.sendMessage<GetMostUsedEmojiMessage>({
-            action: "getMostUsedEmoji"
+            action: "getMostUsedEmojis"
         }) as { emojis: CompactEmoji[], scores: Map<string, number>}
     }
     protected async updateUserData() {

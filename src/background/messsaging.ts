@@ -39,7 +39,7 @@ export type DataChangedEvent = {
 }
 
 export type GetMostUsedEmojiMessage = {
-    action: "getMostUsedEmoji",
+    action: "getMostUsedEmojis",
     data?: {
         count?: number,
     }
@@ -48,7 +48,7 @@ export type GetMostUsedEmojiMessage = {
 export type ReportEmojiUsageMessage = {
     action: "reportEmojiUsage",
     data: {
-        emoji: string,
+        hexcode: string,
     }
 }
 
