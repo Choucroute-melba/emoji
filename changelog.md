@@ -1,3 +1,12 @@
+# Version 6.0.0
+*14/12/2026*
+
+Keeping up with the new firefox style
+
+- Improved selector appearance and stability
+- Lots of internal changes for better performance and stability
+- Bug fixes
+
 # Version 5.1.0
 *06/10/2026*
 
