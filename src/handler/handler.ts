@@ -615,11 +615,11 @@ export default abstract class Handler<EltType extends HTMLElement> {
     protected applyThemeToSelector() {
         if(this._userData?.settings.themeMode === "light" || this._userData?.settings.themeMode === "dark") {
             this.es.theming = this._userData.settings.themeMode
-            mergeStyleSheets(resetSheet, baseSheet, ":host")
+            this.es.baseSheet = mergeStyleSheets(resetSheet, baseSheet, ":host")
         }
         else if (this._userData?.settings.themeMode === "system") {
             this.es.theming = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-            mergeStyleSheets(resetSheet, baseSheet, ":host")
+            this.es.baseSheet = mergeStyleSheets(resetSheet, baseSheet, ":host")
         }
         else {
             getRecommendedThemeMode().then((recommendedThemeMode) => {

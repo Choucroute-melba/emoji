@@ -7,6 +7,8 @@
 /*lol*/:host {
     all: initial;
     box-sizing: border-box;
+    font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 15px;
 }
 
 /* blocks */
