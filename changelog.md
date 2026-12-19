@@ -1,3 +1,8 @@
+# Version 6.0.1
+19/122026
+
+- fixed positioning issues
+
 # Version 6.0.0
 *14/12/2026*
 
