@@ -1,6 +1,6 @@
 import HTMLEditableHandler from "../../handler/editableHandler";
 import {ESGeometry, ESPosition} from "emojeezer-library";
-import {getPositionFromElement} from "emojeezer-library/utilities";
+import {getFixedPositionNextToElement, drawRect} from "emojeezer-library/utilities";
 
 export default class HTMLInputHandler extends HTMLEditableHandler<HTMLInputElement> {
     static sites = []
@@ -19,17 +19,22 @@ export default class HTMLInputHandler extends HTMLEditableHandler<HTMLInputEleme
 
     constructor( target: HTMLInputElement) {
         super(target);
+        this.esPositionMode = "fixed"
     }
 
     //region protected methods ---
 
-    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position: Partial<ESPosition> } {
-        const pos = getPositionFromElement(this.target);
+    async getSelectorGeometry(): Promise<{ geometry?: Partial<ESGeometry>, position: Partial<ESPosition> }> {
+        const targetRect = this.target.getBoundingClientRect()
+        const removeRect = drawRect(targetRect, "fromViewport")
+        const recommendedAnchor = await this.es.getRecommendedAnchor(targetRect.top + targetRect.height)
+        const pos = getFixedPositionNextToElement(this.target, recommendedAnchor === "top-left" ? "down" : "up");
+        removeRect()
         return {
             position: {
-                x: pos.position.x,
-                y: pos.position.y,
-                anchor: pos.placement === "up" ? "bottom-left" : "top-left",
+                x: pos.left,
+                y: pos.top,
+                anchor: recommendedAnchor,
                 mode: this.esPositionMode
             },
             geometry: {

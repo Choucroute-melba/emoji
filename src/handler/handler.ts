@@ -252,15 +252,16 @@ export default abstract class Handler<EltType extends HTMLElement> {
         else {
             this.status = HandlerStatus.ACTIVE
             document.body.appendChild(this.esRoot)
-            const g = this.getSelectorGeometry()
-            this.log(g, undefined, false)
-            this.es.place({position: g.position, geometry: g.geometry})
             this.applyThemeToSelector()
             this.es.onEmojiClicked = this.boundChooseEmoji
             this.es.onFavoriteToggled = this.boundToggleFavorite
             this.es.onCloseSelector = this.boundOnSelectorClose
             this.es.theming = this.userData.settings.themeMode
             this.es.useTransparency = this.userData.settings.transparentBackground
+            this.getSelectorGeometry().then((g) => {
+                this.log(g, undefined, false)
+                this.es.place({position: g.position, geometry: g.geometry})
+            })
         }
     }
 
@@ -393,6 +394,13 @@ export default abstract class Handler<EltType extends HTMLElement> {
         else {
             this.focusedIndex = 0
         }
+
+        this.log(this.searchResults, this.searchResults.length.toString())
+        this.getSelectorGeometry().then((g) => {
+            if(g.position)
+                this.es.position = g.position
+        })
+
     }
 
     /** Override if you want to change the behavior when the search is dismissed */
@@ -597,7 +605,7 @@ export default abstract class Handler<EltType extends HTMLElement> {
     /** Protected methods, utilities*/
     //region Protected methods, utilities
 
-    abstract getSelectorGeometry(): {geometry?: Partial<ESGeometry>, position?: Partial<ESPosition>}
+    abstract getSelectorGeometry(): Promise<{geometry?: Partial<ESGeometry>, position?: Partial<ESPosition>}>
 
     protected reportEmojiUsage(emoji: CompactEmoji | string) {
         return this.sendMessageToBackground({

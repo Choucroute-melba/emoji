@@ -6,7 +6,6 @@ import {CompactEmoji, fetchEmojis, fetchFromCDN, Locale, MessagesDataset} from "
 import browser from "webextension-polyfill";
 import {EmojiImages, LOCALES, SearchOption} from "../emoji/types";
 import DataManager from "./dataManager";
-import {resetStorageWithDebugDatas} from "./storage-utils";
 
 let resolvePromise: (locale: Locale) => void = () => {};
 let rejectPromise: () => void = () => {};
@@ -25,8 +24,6 @@ export const datasetAvailable = new Promise<Locale>((resolve, reject) => {
         reject();
     };
 });
-
-//await resetStorageWithDebugDatas()
 
 type FuseEmoji = {
     emoji: string;

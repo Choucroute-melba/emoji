@@ -28,7 +28,7 @@ export default abstract class HTMLEditableHandler<EditableType extends  Editable
 
 
     private _mode: "selection" | "default" = "selection"
-    protected esPositionMode: typeof this.es.position.mode = "absolute"
+    protected esPositionMode: typeof this.es.position.mode = "fixed"
 
     protected constructor(target: EditableType) {
         super(target);

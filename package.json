@@ -36,7 +36,6 @@
     "@types/webextension-polyfill": "^0.12.3",
     "colord": "2.9.4",
     "cssomtools": "^0.0.2",
-    "emojeezer-library": "^1.0.0",
     "emojibase-data": "^15.3.2",
     "fuse.js": "^7.0.0",
     "react": "^19.3.0",

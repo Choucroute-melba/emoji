@@ -44,7 +44,7 @@ export default class AriaDivHandler extends HTMLEditableHandler<HTMLTextAreaElem
 
     //region protected methods ---
 
-    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position: Partial<ESPosition> } {
+    async getSelectorGeometry(): Promise<{ geometry?: Partial<ESGeometry>, position: Partial<ESPosition> }> {
         const pos = getPositionFromEditableDivCaret(this.target, this.window.getSelection());
         return {
             position: {

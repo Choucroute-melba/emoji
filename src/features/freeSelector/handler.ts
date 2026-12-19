@@ -63,7 +63,7 @@ export default class FreeSelectorHandler extends Handler<HTMLElement> {
     }
 
     // region methods, utilities
-    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position?: Partial<ESPosition> } {
+    async getSelectorGeometry(): Promise<{ geometry?: Partial<ESGeometry>, position?: Partial<ESPosition> }> {
         const w = window.innerWidth/2 + 100;
         return {
             position: {

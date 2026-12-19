@@ -1,6 +1,6 @@
 import HTMLEditableHandler from "../../handler/editableHandler";
 import EmojiSelector, {ESGeometry, ESPosition} from "emojeezer-library";
-import {getPositionFromTextareaCaret} from "emojeezer-library/utilities";
+import {getFixedPositionNextToElement} from "emojeezer-library/utilities";
 
 
 export default class TextAreaHandler extends HTMLEditableHandler<HTMLTextAreaElement> {
@@ -21,17 +21,20 @@ export default class TextAreaHandler extends HTMLEditableHandler<HTMLTextAreaEle
 
     constructor(target: HTMLTextAreaElement) {
         super(target);
+        this.esPositionMode = "fixed"
     }
 
     //region protected methods ---
 
-    getSelectorGeometry(): { geometry?: Partial<ESGeometry>, position: Partial<ESPosition> } {
-        const pos = getPositionFromTextareaCaret(this.target);
+    async getSelectorGeometry(): Promise<{ geometry?: Partial<ESGeometry>, position: Partial<ESPosition> }> {
+        const targetRect = this.target.getBoundingClientRect()
+        const recommendedAnchor = await this.es.getRecommendedAnchor(targetRect.top + targetRect.height)
+        const pos = getFixedPositionNextToElement(this.target, recommendedAnchor === "top-left" ? "down" : "up");
         return {
             position: {
-                x: pos.position.x,
-                y: pos.position.y,
-                anchor: pos.placement === "up" ? "bottom-left" : "top-left",
+                x: pos.left,
+                y: pos.top,
+                anchor: recommendedAnchor,
                 mode: this.esPositionMode
             },
             geometry: {

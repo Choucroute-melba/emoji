@@ -151,61 +151,6 @@ const oneOffListener = (msg: any, tab: any) => {
     mainListener(msg)
 }
 
-/*
-async function bindIframeListeners() {
-    const iframes: HTMLIFrameElement[] = Array.from(document.querySelectorAll('iframe'));
-    for (const iframe of iframes) {
-        let contentWindow = undefined
-        try {
-            contentWindow = iframe.contentWindow;
-        } catch (e) {}
-        if (contentWindow) {
-            let hasEmojiListener: boolean
-            try {
-                hasEmojiListener = (contentWindow as any)._hasEmojiListener;
-            } catch (e) {
-                hasEmojiListener = false
-            }
-            if(hasEmojiListener) {
-                console.groupCollapsed(`° #${iframe.id}.${iframe.className} - ${iframe.src}`);
-            } else {
-                console.groupCollapsed(`+ #${iframe.id}.${iframe.className} - ${iframe.src}`);
-            }
-            contentWindow.addEventListener('keydown', mainListener, true);
-            (contentWindow as any)._hasEmojiListener = true;
-            (contentWindow as any)._emojiListenerLocation = window.location.href;
-            console.log(iframe)
-            console.log(contentWindow)
-            console.groupEnd();
-        } else {
-            console.info(`%cNo document found in iframe`, 'color: #4444FF', `#${iframe.id}.${iframe.className} - ${iframe.src}`);
-        }
-    }
-}
-
-async function removeIframeListeners() {
-    const iframes: HTMLIFrameElement[] = Array.from(document.querySelectorAll('iframe'));
-    for (const iframe of iframes) {
-        let contentWindow = undefined
-        try {
-            contentWindow = iframe.contentWindow;
-        } catch (e) {}
-        if (contentWindow) {
-            console.groupCollapsed(`- #${iframe.id}.${iframe.className} - ${iframe.src}`);
-            try {
-                contentWindow.removeEventListener('keydown', mainListener, true);
-                (contentWindow as any)._hasEmojiListener = false;
-            } catch (e) {
-                console.error("error while removing iframe listeners", e)
-            } finally {
-                console.groupEnd()
-            }
-        }
-    }
-    return;
-}
-*/
-
 let mainListenerLoaded = false
 let DOMChangesListenerLoaded = false
 

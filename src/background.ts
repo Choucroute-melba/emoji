@@ -2,6 +2,7 @@
 __webpack_public_path__ = browser.runtime.getURL('/')
 
 import './background/user-engagement'
+//import {storageWrittenPromise} from "@src/background/reset-storage";
 import browser, {Runtime} from "webextension-polyfill";
 import {listener} from "@src/background/messagesListener";
 import DataManager from "./background/dataManager";
@@ -17,6 +18,8 @@ import {
     handleNavigation,
     handleTabUpdated
 } from "@src/background/contentScriptLoader";
+
+//await storageWrittenPromise.then(() => {console.log("Storage written")})
 
 console.log("background.ts");
 
